@@ -1,0 +1,31 @@
+# On it
+
+A fast browser game for newer product managers. You look after Pickle, an AI that answers customers for shops and banks, and six colleagues in an office tower need decisions, dates and answers from you. Keep your word, and their lights stay on.
+
+## How it plays
+
+- **Messages:** answer colleagues before they stop waiting. Each reply shows what works and why.
+- **Promises:** some replies put a dated task on your desk. Finish it, or move the date before it is late.
+- **Falling problems:** drag each one to the person who should own it.
+- **Project work:** each week is one project. Monday is a requirements session, Tuesday grooming, Wednesday backlog readiness, Thursday documentation and Friday the demo.
+- **Daily shift:** the same shift for everyone, with a score to beat.
+- **Boss round:** write the message yourself and get it scored.
+
+Everything you do trains one of 18 skills across communication, accountability, responsiveness, ownership and delivery.
+
+## Run it
+
+Open `index.html` in a browser. There is nothing to build or install. Progress is saved in the browser.
+
+## Files
+
+| File | What is in it |
+|---|---|
+| `index.html` | Page layout and styles |
+| `content.js` | Situations, skills, announcements, career levels and day settings |
+| `projects.js` | The four weekly projects and their sessions |
+| `game.js` | Game logic, characters and sound |
+
+To change the wording or add situations, edit `content.js` and `projects.js`.
+
+On GitHub Pages, the boss round is scored by a built-in checklist. Inside Claude, Claude scores it.
