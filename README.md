@@ -12,6 +12,8 @@ A fast browser game for newer product managers. You look after Pickle, an AI tha
 - **Promises:** some replies put a dated task on your desk. Finish it, or move the date before it is late.
 - **Falling problems:** drag each one to the person who should own it.
 - **Project work:** each week is one project. Monday is a requirements session, Tuesday grooming, Wednesday backlog readiness, Thursday documentation and Friday the demo.
+- **Project page:** four things to settle early each week, such as who decides and who signs off. Blank lines come back as problems on Thursday and Friday.
+- **A habit to take to work:** each week ends with one habit and a checklist you can copy.
 - **Daily shift:** the same shift for everyone, with a score to beat.
 - **Boss round:** write the message yourself and get it scored.
 
@@ -29,6 +31,7 @@ Open `index.html` in a browser. There is nothing to build or install. Progress i
 |---|---|
 | `index.html` | Page layout and styles |
 | `content.js` | Situations, skills, announcements, career levels and day settings |
+| `habits.js` | The eight project habits and the situations that teach them |
 | `projects.js` | The four weekly projects and their sessions |
 | `game.js` | Game logic, characters and sound |
 | `preview.png` | The picture that shows when the link is shared |

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>On it</title>
-<meta name="claude:search" content="On it is a fast arcade game about product management at an AI startup. The player looks after a cobalt office tower with six colleagues in lit windows, answers their messages, keeps promises before they fall due, hands parachuting problems to the right owner and writes announcements. Each week is a project with a requirements session, backlog grooming, sprint planning, product documentation and a demo. A short story introduces Pickle, the AI product being managed. Each situation earns XP in one of eighteen skills, with levels, a career ladder, a personality result and a shareable score card. Similar to a time-management game like a diner rush.">
+<meta name="claude:search" content="On it is a fast arcade game about product management at an AI startup. The player looks after a cobalt office tower with six colleagues in lit windows, answers their messages, keeps promises before they fall due, hands parachuting problems to the right owner and writes announcements. Each week is a project with a requirements session, backlog grooming, sprint planning, product documentation and a demo, plus a project page whose blank lines come back as problems. A short story introduces Pickle, the AI product being managed. Each situation earns XP in one of eighteen skills, with levels, a career ladder, a personality result and a shareable score card. Similar to a time-management game like a diner rush.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="You look after Pickle, an AI that answers customers. Six colleagues need decisions, dates and answers from you. Free to play in your browser.">
 <meta property="og:type" content="website">
@@ -106,7 +106,7 @@ h1,h2,h3,p{margin:0}h1,h2{font-family:var(--sign);font-weight:900;line-height:.9
 #stage:not([data-screen=home]) #share-tags{display:none}
 #homeSnd{position:absolute;z-index:12;left:12px;top:10px}#stage:not([data-screen=home]) :is(#homeSnd,#storyB){display:none}#storyB{position:absolute;z-index:12;left:12px;top:62px}[data-screen=home] #toast{bottom:58%}
 /* a first visit shows only the tower, one line and one button */
-[data-fresh="1"] :is(#storyB,#weekT,#lift,.two){display:none}
+[data-fresh="1"] :is(#storyB,#weekT,#lift,#home>.two){display:none}
 </style>
 <div id="hud"><button class="ib" id="pauseB" aria-label="Pause"><svg viewBox="0 0 20 20"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg></button><div class="sp"></div><div id="streak" hidden></div><div id="score" aria-label="Score">0</div></div>
 <button class="ib" id="homeSnd" aria-label="Sound on or off"></button>
@@ -143,10 +143,17 @@ h1,h2,h3,p{margin:0}h1,h2{font-family:var(--sign);font-weight:900;line-height:.9
 .cap b{display:block;font-weight:800;font-size:16px}.cap em{font:900 24px/1 var(--sign)}.cap u{background:var(--mist);margin-top:5px}.cap u::after{background:var(--k)}.cap p{grid-column:1/-1;font-size:15px;margin-top:4px}
 .cap.chip{background:var(--mist);border-radius:12px;padding:5px 12px 5px 5px;margin-bottom:10px}.cap.chip b{font-size:15px}
 .lv{display:flex;gap:4px}.lv i{width:9px;height:9px;border-radius:50%;background:#b9c3f3}.lv i.on{background:var(--ink)}
+.cap.plan{background:var(--yellow);grid-template-columns:30px minmax(0,1fr)}.cap.plan .bdg{background:#fff}
+.line{border:3px dashed var(--tomato);border-radius:14px;padding:9px 13px;margin:14px 0 12px;line-height:1.35;font-weight:500}.line b{display:block;font-size:16px;font-weight:800;line-height:1.25;margin-bottom:2px}.line.on{border:3px solid var(--yellow);background:#fff4cf}
+.paper{border:3px solid var(--ink);border-radius:14px;padding:11px 14px 6px;box-shadow:0 5px 0 var(--ink);margin-bottom:6px}.paper>b{font:900 24px/1 var(--sign)}.paper p{border-top:2px solid var(--mist);padding:8px 0;margin:0;line-height:1.3;font-weight:700}.paper>b+p{border:0}.paper span{display:block;font-size:14px;font-weight:500}.paper .off{color:var(--brick)}.paper .late{color:#8a5b00}.paper p:not([class]),.paper p[class=""]{color:#56609a}
+.ticks{list-style:none;margin:0;padding:0;display:grid;gap:7px}.ticks li{position:relative;padding-left:30px;line-height:1.35;font-weight:600}.ticks li::before{content:"";position:absolute;left:0;top:1px;width:17px;height:17px;border:2.5px solid var(--cobalt);border-radius:5px}
+.habit .cta:disabled{background:#fff4cf;color:var(--ink);box-shadow:none}.habit .alt,.hc{background:var(--mist)}.warn{display:block;margin-top:3px;color:var(--brick)}
+details{border-top:2px solid var(--mist);padding-top:10px}details>*+*{margin-top:10px}summary{cursor:pointer;font-weight:800;min-height:32px;display:flex;justify-content:space-between;gap:10px;align-items:center}summary::after{content:"+";font:900 26px/1 var(--sign);color:var(--cobalt)}details[open] summary::after{content:"–"}summary em{margin-left:auto;font-style:normal;font-size:14px;color:#2c7a29}
 .ctx{font-size:15px;line-height:1.35;margin-bottom:8px;text-wrap:pretty}
 .stairs{display:flex;align-items:flex-end;gap:5px;height:88px}.stairs i{flex:1;border-radius:5px 5px 0 0;background:#33409a}.stairs i.on{background:var(--yellow)}.stairs i.me{background:var(--tomato)}
 .rank.tall .stairs{grid-column:1/-1;margin-top:14px}
 #home .alt{background:none;border:2px solid #4a5bd8;color:#dfe4ff;line-height:1.15;padding-block:7px}#home .alt small,#startB small{display:block;font-size:13px;font-weight:500;margin-top:2px}#startB{line-height:1.15;padding-block:8px}#startB small{font-size:14px}
+#check{background:var(--yellow);color:var(--ink);border-radius:14px;padding:12px 14px;display:grid;gap:10px;font-weight:700}#check p{text-align:left;font-size:17px}#home #check .alt{border-color:var(--ink);color:var(--ink)}#check .two{display:grid}#check:not([hidden])~:is(p,#rankB){display:none}
 #dare{background:var(--yellow);color:var(--ink);border-radius:14px;padding:12px 14px;display:grid;gap:10px;font-weight:700}
 #dare p{text-align:left;font-size:17px}#dare:not([hidden])~p{display:none}#dare:not([hidden])~.cta{background:var(--cobalt);box-shadow:0 5px 0 var(--deep)}
 #desk{display:none;min-height:158px;border-radius:12px;position:relative}
@@ -178,6 +185,7 @@ h1,h2,h3,p{margin:0}h1,h2{font-family:var(--sign);font-weight:900;line-height:.9
 </style>
 <div id="ground">
 <div id="home">
+<div id="check" hidden><p id="checkT"></p><div class="two"><button class="cta" id="checkY">Yes, I did</button><button class="alt" id="checkN">Not yet</button></div></div>
 <div id="dare" hidden><p id="dareT"></p><button class="cta" id="dareB">Take the challenge</button></div>
 <p id="tag">You look after Pickle, an AI that answers customers. Keep your team's trust, and their lights stay on. Four dark windows, and you lose.</p>
 <button class="rank" id="rankB" hidden></button>
@@ -299,7 +307,7 @@ h1,h2,h3,p{margin:0}h1,h2{font-family:var(--sign);font-weight:900;line-height:.9
 .learn .theirs{margin-top:0;animation:none}.learn .you{background:#ffe1dc;color:var(--ink)}.learn .note{font-size:14px;font-weight:700;text-align:right}
 .acts{display:grid;gap:12px}.gains{gap:16px}
 .versus{background:var(--ink);color:#fff;border-radius:16px;padding:14px 16px;font-weight:700;font-size:18px}
-@media(min-width:760px){.rwrap{grid-template-columns:repeat(2,minmax(0,1fr));padding-top:36px}.rtop,.acts,.versus,.rwrap .rank,.proj,.gains~.learn{grid-column:1/-1}.rtop{grid-template-columns:minmax(0,1fr) 210px}.acts{grid-template-columns:repeat(4,minmax(0,1fr));align-items:center}.rtop h2{font-size:104px}}
+@media(min-width:760px){.rwrap{grid-template-columns:repeat(2,minmax(0,1fr));padding-top:36px}.rtop,.acts,.versus,.rwrap .rank,.proj,.habit,.gains~.learn{grid-column:1/-1}.rtop{grid-template-columns:minmax(0,1fr) 210px}.acts{grid-template-columns:repeat(4,minmax(0,1fr));align-items:center}.rtop h2{font-size:104px}}
 #share{display:grid;place-items:center;background:rgba(13,21,70,.7);padding:16px;z-index:50}
 #share .card{max-width:380px}#shImg{width:100%;max-height:50vh;object-fit:contain;border-radius:14px;display:block;user-select:auto;-webkit-user-select:auto}
 #share p{font-size:15px}#shSend:not([hidden])~#shCopy{background:var(--mist);color:var(--cobalt);box-shadow:none;font-size:16px;min-height:48px;font-weight:700}
@@ -337,6 +345,7 @@ h1,h2,h3,p{margin:0}h1,h2{font-family:var(--sign);font-weight:900;line-height:.9
 </div>
 
 <script src="content.js"></script>
+<script src="habits.js"></script>
 <script src="projects.js"></script>
 <script src="game.js"></script>
 </body>

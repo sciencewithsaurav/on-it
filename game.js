@@ -12,7 +12,7 @@ const pad = n => String(n).padStart(2,'0');
 const dayKey = (d = new Date()) => d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate());
 
 /* ---------- saved progress (this browser only) ---------- */
-let save = {best:{}, lights:{}, used:[], week:{}, daily:{}, mute:false, xp:{}, boss:{}, story:false, wk:0, proj:{}, past:[], pace:1};
+let save = {best:{}, lights:{}, used:[], week:{}, daily:{}, mute:false, xp:{}, boss:{}, story:false, wk:0, proj:{}, past:[], pace:1, plan:{}, tried:[]};
 try { save = Object.assign(save, JSON.parse(localStorage.getItem('onit.v1') || '{}')); } catch (e) {}
 const keep = () => { try { localStorage.setItem('onit.v1', JSON.stringify(save)); } catch (e) {} };
 
@@ -123,6 +123,19 @@ const capFull = c => { const x = xpOf(c), l = lvl(x); return `<div class="cap k-
 function rankCard(was) { const x = totalXp(), i = rankAt(x), n = RANKS[i + 1], up = was !== undefined && i > was; return `<small>${up ? "You've been promoted" : 'Your title'}</small><b>${RANKS[i][0]}</b><span>${n ? `${n[1] - x} XP to ${n[0]}` : 'Top of the ladder'}</span><u style="--w:${n ? Math.round(100*(x - RANKS[i][1])/(n[1] - RANKS[i][1])) : 100}%"></u>`; }
 const stairs = () => { const i = rankAt(totalXp()); return `<div class="stairs" role="img" aria-label="Step ${i + 1} of ${RANKS.length} on the career ladder">${RANKS.map((_, k) => `<i class="${k < i ? 'on' : k === i ? 'on me' : ''}" style="height:${22 + k*11}%"></i>`).join('')}</div>`; };
 
+/* ---------- the project page: four lines a week, and what happens to blank ones ---------- */
+const page4 = () => PAGES[save.wk % 2], planMsg = (h, part) => MESSAGES.findIndex(m => m.plan === h && m.part === part && (part === 'pay' || m.v === Math.floor(save.wk % 4/2)));
+const planChip = m => `<div class="cap chip plan">${badge('d')}<b>${m.part === 'set' ? 'Project page' : 'You left this blank'}: ${HABITS[m.plan].q}</b></div>`;
+function fillLine(m, q) { const was = save.plan[m.plan], h = HABITS[m.plan], back = DAYS[page4().find(p => p[0] === m.plan)?.[2]]?.n; save.plan[m.plan] = m.part === 'set' ? (q === 2 ? 1 : 0) : q === 2 ? .5 : was; keep();
+  const first = !save.seenPage; save.seenPage = true; const tail = first ? ' Every project has four lines like this.' : '';
+  const [on, t, x] = m.part === 'set' ? (q === 2 ? [1, `On your project page: ${h.on.charAt(0).toLowerCase() + h.on.slice(1)}`, m.y + tail] : [0, `Still blank: ${h.q}`, `${m.y} This comes back on ${back}.${tail}`]) : q === 2 ? [1, 'Fixed, but late', m.y] : [0, 'Still not settled', m.y];
+  return `<p class="line ${on ? 'on' : ''}"><b>${t}</b>${esc(x)}</p>`; }
+const paper = () => `<div class="paper"><b>Project page</b>${page4().map(([h, set]) => { const v = save.plan[h]; return `<p class="${v === 1 ? 'on' : v === .5 ? 'late' : v === 0 ? 'off' : ''}"><span>${HABITS[h].q}</span>${v === 1 ? HABITS[h].on : v === .5 ? 'Fixed late' : v === 0 ? 'Left blank' : `Comes up on ${DAYS[set].n}`}</p>`; }).join('')}</div>`;
+const due = d => page4().filter(p => p[2] === d), blanks = d => due(d).filter(p => save.plan[p[0]] === 0);
+async function copyText(t, b, was) { let ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch (e) { const a = document.createElement('textarea'); a.value = t; stage.append(a); a.select(); try { ok = document.execCommand('copy'); } catch (x) {} a.remove(); } b.textContent = ok ? 'Copied' : 'Could not copy'; setTimeout(() => b.textContent = was, 1800); }
+const checklistText = h => `${HABITS[h].n}\n${HABITS[h].d}\n${HABITS[h].c.map(c => '[ ] ' + c).join('\n')}\n\nFrom On it: ${SHARE_URL}`;
+const ticks = h => `<ul class="ticks">${HABITS[h].c.map(c => `<li>${c}</li>`).join('')}</ul>`;
+
 /* ---------- sound: a small synth, no files ---------- */
 const Snd = (() => {
   let ac, out, bus, lp, noise, timer, step = 0, next = 0, bpm = 104, heat = 0;
@@ -211,7 +224,7 @@ const hasP = m => m.r.some(r => r.p);
 
 function begin(day, code) {
   const D = DAYS[day], seedDay = day === 'daily' ? (code || dayKey()) : null, r = seedDay ? rng(+seedDay) : Math.random;
-  let pool = MESSAGES.map((m, i) => i).filter(i => !(MESSAGES[i].no || '').includes(day) && !(MESSAGES[i].w1 && save.wk && !seedDay));
+  let pool = MESSAGES.map((m, i) => i).filter(i => !MESSAGES[i].plan && !(MESSAGES[i].no || '').includes(day) && !(MESSAGES[i].w1 && save.wk && !seedDay));
   if (day === 'mon') pool = pool.filter(i => !hasP(MESSAGES[i]));
   if (!seedDay) { const fresh = pool.filter(i => !save.used.includes(i)); if (fresh.length < D.msgs) save.used = []; else pool = fresh; }
   // spread the messages over the six people, and mix those that make promises with those that don't
@@ -220,13 +233,19 @@ function begin(day, code) {
   for (const pass of [0,1,2,3]) for (const i of deck) { if (queue.length >= D.msgs) break; const m = MESSAGES[i]; if (queue.includes(i) || (count[m.w] || 0) > pass*.75) continue; const np = queue.filter(q => hasP(MESSAGES[q])).length; if (pass < 3 && (hasP(m) ? np >= want : queue.length - np >= D.msgs - want)) continue; queue.push(i); count[m.w] = (count[m.w] || 0) + 1; }
   queue = shuffle(queue, r);
   if (day === 'tue' || day === 'fri') { const k = queue.findIndex(i => hasP(MESSAGES[i])); if (k > 0) [queue[0], queue[k]] = [queue[k], queue[0]]; }
-  if (!seedDay) { save.used = [...save.used, ...queue]; keep(); }
+  // this project's lines come up early in the week, and the blank ones come back later
+  let paid = [];
+  if (!seedDay) {
+    const add = [...page4().filter(p => p[1] === day).map(p => planMsg(p[0], 'set')), ...blanks(day).map(p => planMsg(p[0], 'pay'))].filter(i => i >= 0);
+    queue = queue.slice(0, Math.max(1, D.msgs - add.length)); save.used = [...save.used, ...queue]; keep(); queue.splice(1, 0, ...add);
+    paid = due(day).filter(p => save.plan[p[0]] === 1).map((p, k) => ({h:p[0], at:95 + k*190}));
+  }
   document.querySelectorAll('.parcel,.pts').forEach(e => e.remove());
   G = {day, code:seedDay, D, t:0, rate:540/D.dur, queue, order:queue.map(() => shuffle([0,1,2], r)), qi:0, gap:.7, every:D.dur*.72/D.msgs,
     par:shuffle(ORPHANS, r).slice(0, D.par), pi:0, pgap:D.par ? D.dur*.16 : 1e9, pevery:D.dur*.62/Math.max(1, D.par),
     cast:D.cast ? shuffle(CASTS.filter(c => !(c.w1 && save.wk && !seedDay)), r)[0] : null, castAt:350 + r()*50,
     sess:seedDay ? {step:WEEK[Math.floor(r()*5)], p:PROJECTS[Math.floor(r()*PROJECTS.length)]} : {step:day, p:project()}, sessAt:(day === 'mon' ? 150 : 190) + r()*50, rnd:r, pace:seedDay ? 1 : save.pace || 1, hard:seedDay ? 1 : Math.max(.8, 1 - save.wk*.05), castMix:[0,1,2].map(() => shuffle([0,1,2], r)),
-    act:{}, prom:[], parcels:[], trust:Object.fromEntries(IDS.map(i => [i,2])), score:0, streak:0, S:{c:[0,0],a:[0,0],r:[0,0],o:[0,0],d:[0,0]}, log:[], xp:{}, rank0:rankAt(totalXp()), mode:'run', glow:{}, over:false, tips:{}};
+    act:{}, prom:[], parcels:[], trust:Object.fromEntries(IDS.map(i => [i,2])), score:0, streak:0, S:{c:[0,0],a:[0,0],r:[0,0],o:[0,0],d:[0,0]}, log:[], paid, xp:{}, rank0:rankAt(totalXp()), mode:'run', glow:{}, over:false, tips:{}};
   for (const id of IDS) { unbubble(id); mood(id, 'calm'); pips(id, 2); }
   $('slots').innerHTML = ''; $('empty').hidden = false; $('empty').textContent = D.par ? 'Your desk. Drop a problem here if it is yours.' : 'Your desk. Promises you make land here.';
   $('bDay').textContent = D.n; hud(); closeAll(); show('play'); Snd.start(); Snd.music(day === 'fri' ? 124 : day === 'mon' ? 102 : 112); Snd.muffle(false); last = 0;
@@ -253,7 +272,7 @@ function spawnMessage() {
   return true;
 }
 function miss(id) {
-  const a = G.act[id]; delete G.act[id]; mark('r', 0); if (a.ack) mark('a', 0); unbubble(id); lose(); trust(id, a.ack ? -2 : -1); glow(id, 'mad'); Snd.fx('bad'); idleLabel(id);
+  const a = G.act[id]; delete G.act[id]; if (a.m.plan) fillLine(a.m, -1); mark('r', 0); if (a.ack) mark('a', 0); unbubble(id); lose(); trust(id, a.ack ? -2 : -1); glow(id, 'mad'); Snd.fx('bad'); idleLabel(id);
   toast(a.ack ? `You told ${PEOPLE[id].n} when, then went quiet.` : `${PEOPLE[id].n} gave up waiting.`, 'bad');
   G.log.push({w:id, m:a.m.m, x:null, q:-1, g:'Ghost mode', y:a.m.y, best:a.m.r.find(r => r.q === 2).x});
 }
@@ -268,7 +287,7 @@ function tapWindow(id) {
 function openSheet(id) {
   const a = G.act[id], p = PEOPLE[id]; G.mode = 'sheet'; G.open = id; Snd.fx('tap'); Snd.muffle(true);
   a.due = a.m.r.map(r => r.p ? dueAt(r.p[1]) : undefined);
-  const s = $('sheet'); s.innerHTML = `<div class="port">${ch(id, a.left/a.life < .35 ? 'mad' : 'wait', {bare:1})}</div><header><div id="sWho">${p.n}, ${p.r}<small>${p.d}</small></div><button class="ib" id="sX" aria-label="Close without answering"><svg viewBox="0 0 20 20"><path d="M3 5l2-2 5 5 5-5 2 2-5 5 5 5-2 2-5-5-5 5-2-2 5-5z"/></svg></button></header><div class="pbar"><i></i></div>${capChip(a.m.cap)}<p class="ctx">${esc(a.m.i)}</p><p class="said">${esc(a.m.m)}</p><div class="opts">${a.order.map(i => { const r = a.m.r[i], d = a.due[i]; return `<button class="opt" data-i="${i}">${esc(r.x.replace('{t}', dueText(d)))}${r.p && d !== null ? `<small>You promise this by ${dueText(d)}</small>` : ''}</button>`; }).join('')}</div>${G.day !== 'mon' && !a.ack ? '<button class="quiet" id="ack">Can\'t answer yet? Say when you will</button>' : ''}`;
+  const s = $('sheet'); s.innerHTML = `<div class="port">${ch(id, a.left/a.life < .35 ? 'mad' : 'wait', {bare:1})}</div><header><div id="sWho">${p.n}, ${p.r}<small>${p.d}</small></div><button class="ib" id="sX" aria-label="Close without answering"><svg viewBox="0 0 20 20"><path d="M3 5l2-2 5 5 5-5 2 2-5 5 5 5-2 2-5-5-5 5-2-2 5-5z"/></svg></button></header><div class="pbar"><i></i></div>${a.m.plan ? planChip(a.m) : capChip(a.m.cap)}<p class="ctx">${esc(a.m.i)}</p><p class="said">${esc(a.m.m)}</p><div class="opts">${a.order.map(i => { const r = a.m.r[i], d = a.due[i]; return `<button class="opt" data-i="${i}">${esc(r.x.replace('{t}', dueText(d)))}${r.p && d !== null ? `<small>You promise this by ${dueText(d)}</small>` : ''}</button>`; }).join('')}</div>${G.day !== 'mon' && !a.ack ? '<button class="quiet" id="ack">Can\'t answer yet? Say when you will</button>' : ''}`;
   s.hidden = false; $('veil').hidden = false; s.querySelectorAll('.opt').forEach(b => b.onclick = () => answer(id, +b.dataset.i)); $('sX').onclick = closeSheet;
   if ($('ack')) $('ack').onclick = () => { a.ack = true; a.left = a.life = a.life*1.15; W[id].bub.firstChild.textContent = 'Waiting for the answer you promised'; closeSheet(); glow(id, 'calm', 1.5); toast(`${PEOPLE[id].n}: "Okay. Thanks for telling me."`, 'good'); };
   s.focus({preventScroll:true});
@@ -285,7 +304,7 @@ function answer(id, i) {
   Snd.fx('slam');
   G.log.push({w:id, m:a.m.m, x:said, q:r.q, g:r.g, y:a.m.y, best:a.m.r.find(z => z.q === 2).x.replace('{t}', '3 pm')});
   if (r.p && a.due[i] !== null) addPromise(id, r.p[0], a.due[i], r.p[2], r.q);
-  const s = $('sheet'); s.innerHTML = `<div class="port">${ch(id, r.q === 2 ? 'joy' : r.q ? 'wait' : 'mad', {bare:1})}</div><header><div>${p.n}, ${p.r}<small>${p.d}</small></div></header><div id="fb"><div class="mw"><div class="mine">${esc(said)}</div><div class="stamp q${r.q}">${esc(r.g)}</div></div><div class="theirs">${esc(r.b)}</div><p class="lesson"><b>${esc(r.g)}:</b> ${STAMPS[r.g]} ${esc(a.m.y)}</p>${r.q < 2 ? `<p class="better"><b>Stronger reply</b>${esc(best)}</p>` : ''}${capGain(g)}</div><p class="sum">${sum}</p><button class="cta" id="fbGo">${pts ? `Take ${pts} points` : 'Back to it'}</button>`;
+  const s = $('sheet'); s.innerHTML = `<div class="port">${ch(id, r.q === 2 ? 'joy' : r.q ? 'wait' : 'mad', {bare:1})}</div><header><div>${p.n}, ${p.r}<small>${p.d}</small></div></header><div id="fb"><div class="mw"><div class="mine">${esc(said)}</div><div class="stamp q${r.q}">${esc(r.g)}</div></div><div class="theirs">${esc(r.b)}</div>${a.m.plan ? fillLine(a.m, r.q) : `<p class="lesson"><b>${esc(r.g)}:</b> ${STAMPS[r.g]} ${esc(a.m.y)}</p>`}${r.q < 2 ? `<p class="better"><b>Stronger reply</b>${esc(best)}</p>` : ''}${capGain(g)}</div><p class="sum">${sum}</p><button class="cta" id="fbGo">${pts ? `Take ${pts} points` : 'Back to it'}</button>`;
   const go = s.querySelector('#fbGo'); go.onclick = () => { closeSheet(); if (G.prom.length && !save.kept && !G.tips.hold) { G.tips.hold = 1; toast('Your promise is on your desk. Tap "Do it now" to finish it before it is due.', 'good', 4500); } };
   go.focus({preventScroll:true}); if (r.q === 2 || g.up) burst(stage.clientWidth/2, stage.clientHeight*.55, g.up ? 80 : 36, PARTY); if (g.up) Snd.fx('end');
 }
@@ -362,10 +381,11 @@ function openCast() {
 /* ---------- project work: one calm session a day, with the clock stopped ---------- */
 const steps = () => `<div class="steps">${WEEK.map(d => { const q = save.proj[d]; return `<div class="${q === undefined ? '' : q >= .75 ? 'hi' : q >= .5 ? 'ok' : 'lo'}"><i></i><b>${STEPS[d].n}</b><span>${q === undefined ? 'To do' : Math.round(q*100) + '%'}</span></div>`; }).join('')}</div>`;
 function outcome() {
-  const q = WEEK.filter(d => save.proj[d] !== undefined), avg = q.length ? q.reduce((n, d) => n + save.proj[d], 0)/q.length : 0, low = q.slice().sort((a, b) => save.proj[a] - save.proj[b])[0], n = project().n;
+  const q = WEEK.filter(d => save.proj[d] !== undefined), avg = q.length ? q.reduce((n, d) => n + save.proj[d], 0)/q.length : 0, low = q.slice().sort((a, b) => save.proj[a] - save.proj[b])[0], n = project().n, L = page4().map(p => save.plan[p[0]]).filter(v => v !== undefined);
   if (!q.length) return {t:`Project: ${n}`, x:'You played this week before projects existed. Week by week, each step from now on counts.', xp:0};
+  const full = L.filter(v => v === 1).length, all = L.length ? avg*.7 + L.reduce((a, b) => a + b, 0)/L.length*.3 : avg, lines = L.length ? ` You settled ${full} of ${L.length} lines on your project page early.` : '';
   const weak = low && save.proj[low] < .75 ? ` The weakest step was ${STEPS[low].t.toLowerCase()}.` : '';
-  return avg >= .8 ? {t:'Shipped, and people love it', x:`${n} went out on time.${weak} Customers noticed the difference.`, xp:60} : avg >= .55 ? {t:'Shipped, with gaps', x:`${n} went out, and the first complaints came with it.${weak}`, xp:30} : {t:'Slipped by two weeks', x:`${n} has to go round again.${weak} Replay a day to improve it.`, xp:10};
+  return all >= .8 ? {t:'Shipped, and people love it', x:`${n} went out on time.${lines}${weak} Customers noticed the difference.`, xp:60} : all >= .55 ? {t:'Shipped, with gaps', x:`${n} went out, and the first complaints came with it.${lines}${weak}`, xp:30} : {t:'Slipped by two weeks', x:`${n} has to go round again.${lines}${weak} Replay a day to improve it.`, xp:10};
 }
 function openSession() {
   const {step, p} = G.sess, g = GUESTS[p.g], T = STEPS[step], el = $('sess'); G.mode = 'session'; G.sessDone = true; for (const q of G.parcels) letGo(q); Snd.muffle(true); Snd.fx('ping', 8);
@@ -441,6 +461,8 @@ function frame(now) {
   const waiting = Object.keys(G.act).length, spawning = G.qi < G.queue.length && G.t < 500, quiet = !waiting && !G.prom.length && !G.parcels.length;
   const slow = G.mode === 'sheet' ? G.D.slow : G.held ? .45 : 1, d = dt*slow/G.pace, idle = !spawning && G.pi >= G.par.length && quiet;
   G.t = Math.min(540, G.t + d*G.rate*(idle ? 9 : 1)); $('bTime').textContent = clock(Math.floor(G.t/5)*5); sky(G.t); Snd.heat(waiting + G.parcels.length > 2 ? 2 : waiting ? 1 : 0);
+  // lines settled early pay off quietly
+  if (G.paid.length && G.mode === 'run' && !G.held && G.t >= G.paid[0].at) { const {h} = G.paid.shift(); win(60, $('board'), false); Snd.fx('good', 4); toast(`Your project page paid off. ${HABITS[h].ok}`, 'good', 3000); }
   // new messages
   G.gap -= d; if (spawning && waiting < G.D.cap && (G.gap <= 0 || (quiet && G.gap > 2.4 && (G.gap = 2.4) < 0))) G.gap = spawnMessage() ? (G.day !== 'mon' && Math.random() < .22 ? 2 : G.every*(1 + Math.random()*.5)) : 1;
   G.pgap -= d; if (G.pi < G.par.length && G.pgap <= 0 && G.mode === 'run' && G.parcels.length < 2) { spawnParcel(); G.pgap = G.pevery*(.8 + Math.random()*.4); }
@@ -487,12 +509,17 @@ function results(r) {
   $('result').innerHTML = `<div class="rwrap"><section class="rtop"><div><h3>${r.early ? `${r.name} ended early. You are` : r.day === 'week' ? 'After five days, you are' : `${r.name} is done. You are`}</h3><h2>${who.n.split(' ').map(w => `<span style="white-space:nowrap">${w}</span>`).join(' ')}</h2><p>${who.d}</p></div><div class="mini" role="img" aria-label="${lit} of 6 lights on">${IDS.map(i => ch(i, sm(r.trust[i]))).join('')}</div></section>
 ${ch0 ? `<p class="versus">${r.score > ch0.score ? `You beat the ${ch0.score.toLocaleString('en-US')} you were sent. Send one back.` : `${(ch0.score - r.score).toLocaleString('en-US')} short of the ${ch0.score.toLocaleString('en-US')} you were sent.`}</p>` : ''}
 ${r.first ? '<p class="versus">New on the tower: Tuesday, Daily shift and Boss round are now open.</p>' : ''}<section class="rank">${rankCard(r.rank0)}</section>
-${r.day === 'daily' ? '' : `<section class="learn proj"><h3>${out ? out.t : `Project: ${project().n}`}</h3>${steps()}<p>${out ? out.x : r.sess ? `<b>${STEPS[r.sess.step].t}: ${Math.round(r.sess.q*100)}%.</b> ${r.sess.step === 'fri' ? 'That was the last step. Your week result shows how it all added up.' : r.sess.q >= .75 ? 'That gives the next step a strong start.' : r.sess.q >= .5 ? 'Good enough to build on, with a few gaps.' : 'The gaps here will show up on demo day.'}` : 'No project step was finished today.'}</p></section>`}
+${r.day === 'daily' ? '' : `<section class="learn proj"><h3>${out ? out.t : `Project: ${project().n}`}</h3>${steps()}<p>${out ? out.x : r.sess ? `<b>${STEPS[r.sess.step].t}: ${Math.round(r.sess.q*100)}%.</b> ${r.sess.step === 'fri' ? 'That was the last step. Your week result shows how it all added up.' : r.sess.q >= .75 ? 'That gives the next step a strong start.' : r.sess.q >= .5 ? 'Good enough to build on, with a few gaps.' : 'The gaps here will show up on demo day.'}` : 'No project step was finished today.'}</p>${paper()}${!out && blanks('thu').length + blanks('fri').length && ['mon','tue','wed'].includes(r.day) ? '<p>Blank lines come back as problems on Thursday and Friday. Replay a day to fill one in.</p>' : ''}</section>`}${out ? habitCard() : ''}
 <section class="stats"><div style="display:flex;justify-content:space-between;align-items:end;gap:12px"><div class="big">${r.score.toLocaleString('en-US')}</div><b style="text-align:right">${lit} of 6 lights on</b></div><div class="bars">${SK.map(k => P[k] === null ? '' : `<div class="${P[k] < 62 ? 'low' : ''}"><span>${SKILLS[k]}</span><span>${P[k]}%</span><i style="--w:${P[k]}%"></i></div>`).join('')}</div><p style="margin-top:16px"><b>Try this at work:</b> ${esc(who.h)}</p></section>${r.xp && Object.keys(r.xp).length ? `<section class="learn gains"><h3>Skills you trained</h3>${Object.entries(r.xp).sort((a, b) => b[1] - a[1]).map(([c, n]) => capGain({c, n, from:xpOf(c) - n, to:xpOf(c), up:lvl(xpOf(c)) > lvl(xpOf(c) - n)})).join('')}</section>` : ''}${learn}
 <section class="acts">${r.early ? '<button class="cta" id="rAgain">Try again</button>' : nextDay ? `<button class="cta" id="rNext">On to ${DAYS[nextDay].n}</button>` : r.day === 'week' ? `<button class="cta" id="rOn">Start week ${save.wk + 2}</button>` : r.day !== 'daily' && full ? '<button class="cta" id="rWeek">See your whole week</button>' : '<button class="cta" id="rBoss">Face the boss round</button>'} <button class="alt" id="rShare">Challenge a friend</button><button class="alt" id="rSkills">See all 18 skills</button><button class="quiet" style="color:var(--ink)" id="rHome">Back to the tower</button></section></div>`;
   show('result'); $('result').scrollTop = 0; if (r.rank0 !== undefined && rankAt(totalXp()) > r.rank0) { Snd.fx('end'); burst(stage.clientWidth/2, stage.clientHeight*.4, 130, PARTY, 1.4); } const on = (i, f) => $(i) && ($(i).onclick = () => { Snd.fx('tap'); f(); });
-  on('rAgain', () => begin(r.day, r.code)); on('rNext', () => intro(nextDay)); on('rWeek', () => results(weekResult())); on('rBoss', boss); on('rOn', nextWeek); on('rShare', () => share(r)); on('rSkills', () => skills(() => results(r))); on('rHome', home);
+  on('rAgain', () => begin(r.day, r.code)); on('rNext', () => intro(nextDay)); on('rWeek', () => results(weekResult())); on('rBoss', boss); on('rOn', nextWeek); if (out) habitButtons(); on('rShare', () => share(r)); on('rSkills', () => skills(() => results(r))); on('rHome', home);
 }
+
+/* one habit a week to take to work */
+let pickH = null;
+function habitCard() { const set = page4().map(p => p[0]); pickH = set.includes(pickH) ? pickH : set.find(h => save.plan[h] === 0) || set.find(h => save.plan[h] === .5) || set[save.wk % 4]; const on = save.habit?.h === pickH; return `<section class="learn habit" id="hab"><h3>Take one habit to work</h3><p><b>${HABITS[pickH].n}.</b> ${HABITS[pickH].d}</p>${ticks(pickH)}<button class="cta" id="hTry" ${on ? 'disabled' : ''}>${on ? "Picked. We'll ask how it went" : "I'll try this"}</button><div class="two"><button class="alt" id="hCopy">Copy the checklist</button><button class="alt" id="hNext">Show another</button></div></section>`; }
+function habitButtons() { const again = () => { $('hab').outerHTML = habitCard(); habitButtons(); }; $('hTry').onclick = () => { save.habit = {h:pickH, at:dayKey()}; keep(); Snd.fx('good', 4); again(); }; $('hCopy').onclick = () => copyText(checklistText(pickH), $('hCopy'), 'Copy the checklist'); $('hNext').onclick = () => { const set = page4().map(p => p[0]); pickH = set[(set.indexOf(pickH) + 1) % 4]; Snd.fx('tap'); again(); }; }
 
 /* ---------- sharing ---------- */
 const link = r => `${SHARE_URL}#beat-${r.score}-${r.day === 'daily' ? r.code : r.day}`;
@@ -565,18 +592,19 @@ let sel = 'mon', unlocked = false;
 // a new player has not finished any day yet
 const fresh = () => ![...WEEK,'daily'].some(k => save.best[k] !== undefined);
 const open = d => d === 'mon' || save.week[WEEK[WEEK.indexOf(d) - 1]] || save.week[d], weekDone = () => WEEK.every(d => save.week[d]);
-function nextWeek() { save.past.push({n:project().n, t:outcome().t}); save.wk++; save.week = {}; save.proj = {}; save.paid = false; keep(); home(); intro('mon'); }
+function nextWeek() { save.past.push({n:project().n, t:outcome().t}); save.wk++; save.week = {}; save.proj = {}; save.plan = {}; pickH = null; save.paid = false; keep(); home(); intro('mon'); }
 function home() {
   closeAll(); document.querySelectorAll('.parcel,.pts').forEach(e => e.remove()); G = null; show('home'); sky(0); sel = WEEK.find(d => !save.week[d]) || 'next'; $('weekT').textContent = `Week ${save.wk + 1}: ${project().n}`; lift(); demoT = 0; for (const id of IDS) { unbubble(id); idleLabel(id); pips(id, STAKE[id]); W[id].el.classList.remove('target','over'); W[id].el.tabIndex = -1; }
   const f = fresh(); stage.dataset.fresh = f ? '1' : ''; $('tag').hidden = !f && totalXp() > 0; $('rankB').hidden = f || !totalXp();
-  if (unlocked && !f) { unlocked = false; const t = document.querySelector('.two'); t.classList.remove('new'); void t.offsetWidth; t.classList.add('new'); setTimeout(() => screen === 'home' && toast('New: Daily shift and Boss round are open.', 'good', 2600), 300); } $('rankB').innerHTML = rankCard(); face('ok');
+  if (unlocked && !f) { unlocked = false; const t = document.querySelector('#home>.two'); t.classList.remove('new'); void t.offsetWidth; t.classList.add('new'); setTimeout(() => screen === 'home' && toast('New: Daily shift and Boss round are open.', 'good', 2600), 300); } $('rankB').innerHTML = rankCard(); face('ok');
+  const H = save.habit, ask = H && H.at !== dayKey() && H.ask !== dayKey() && !(challenge && !challenge.done); $('check').hidden = !ask; if (ask) $('checkT').textContent = `You picked "${HABITS[H.h].n}". Did you try it at work?`;
   $('dare').hidden = !challenge || challenge.done; if (challenge) $('dareT').textContent = `Someone scored ${challenge.score.toLocaleString('en-US')} ${challenge.day === 'week' ? 'over a whole week' : challenge.day === 'daily' ? 'on a daily shift' : 'on ' + DAYS[challenge.day].n}. Can you beat it?`;
 }
 function lift() { $('lift').innerHTML = WEEK.map(d => `<button data-d="${d}" class="${save.week[d] ? 'done ' : ''}${d === sel ? 'sel' : ''}" ${open(d) ? '' : 'disabled'} aria-label="${DAYS[d].n}${save.week[d] ? ', best ' + save.best[d] : ''}" aria-pressed="${d === sel}">${DAYS[d].s}<small>${STEPS[d].n}</small></button>`).join(''); $('lift').querySelectorAll('button').forEach(b => b.onclick = () => { sel = b.dataset.d; Snd.start(); Snd.fx('tap'); lift(); }); $('startB').innerHTML = (sel === 'next' ? `Start week ${save.wk + 2}` : `${save.week[sel] ? 'Replay' : 'Start'} ${DAYS[sel].n}`) + '<small>The main game, 5 minutes per day</small>'; }
 let introDay = 'mon', introCode;
 function intro(d, code) {
   introDay = d; introCode = code; const D = DAYS[d]; const wk1 = d === 'daily' || !save.wk, st = STEPS[d], P = project(); $('iT').textContent = wk1 ? D.ti : d === 'mon' ? P.n : st.t; $('iS').textContent = wk1 ? D.st : d === 'mon' ? P.s : `${P.n}, day ${WEEK.indexOf(d) + 1} of 5.`;
-  $('iX').innerHTML = st ? `<div class="cap chip k-d">${badge('d')}<div><b>Project step: ${st.n}</b>${st.d.replace('{g}', GUESTS[P.g].n)}</div></div>` : '';
+  $('iX').innerHTML = st ? `<div class="cap chip k-d">${badge('d')}<div><b>Project step: ${st.n}</b>${st.d.replace('{g}', GUESTS[P.g].n)}${blanks(d).length ? ` <b class="warn">${blanks(d).length === 1 ? 'A blank line' : 'Two blank lines'} from your project page will come back today.</b>` : ''}</div></div>` : '';
   const rules = (d === 'mon' && wk1) || fresh();
   $('iP').textContent = (wk1 ? D.tx : 'Messages, promises and falling problems carry on around it.') + (rules && !/four/.test(D.tx) ? ' If four windows go dark, the day is over.' : '') + (d === 'daily' && save.daily[code || dayKey()] ? ` Your best so far is ${save.daily[code || dayKey()].toLocaleString('en-US')}.` : '');
   const F = '<span class="finger"></span>', w = (id, m) => `<div class="dw">${ch(id, m)}</div>`;
@@ -601,12 +629,14 @@ function page() { const [art, t, x] = STORY[si](), end = si === STORY.length - 1
   const over = () => { save.story = true; keep(); storyDone ? storyDone() : home(); }; $('story').scrollTop = 0; $('stGo').onclick = () => { Snd.fx('tap'); if (end) over(); else { si++; page(); } }; $('stX').onclick = () => { if (si) { si--; page(); } else over(); }; }
 const told = f => save.story ? f() : story(f);
 /* the skills screen */
-function skills(back) { show('skills'); $('skills').innerHTML = `<div class="bwrap"><header><button class="ib" id="skB" aria-label="Back"><svg viewBox="0 0 20 20"><path d="M12.5 2 4.5 10l8 8 2.3-2.3L9.100 10l5.700-5.700z"/></svg></button><h2>Your skills</h2></header><section class="rank tall">${rankCard()}${stairs()}</section>${SK.map(k => `<section class="panel"><h2>${SKILLS[k]}</h2>${Object.keys(CAPS).filter(c => CAPS[c].k === k).map(capFull).join('')}</section>`).join('')}</div>`; $('skills').scrollTop = 0; $('skB').onclick = () => { Snd.fx('tap'); back ? back() : home(); }; }
+function skills(back) { show('skills'); $('skills').innerHTML = `<div class="bwrap"><header><button class="ib" id="skB" aria-label="Back"><svg viewBox="0 0 20 20"><path d="M12.5 2 4.5 10l8 8 2.3-2.3L9.100 10l5.700-5.700z"/></svg></button><h2>Your skills</h2></header><section class="rank tall">${rankCard()}${stairs()}</section>${SK.map(k => `<section class="panel"><h2>${SKILLS[k]}</h2>${Object.keys(CAPS).filter(c => CAPS[c].k === k).map(capFull).join('')}</section>`).join('')}<section class="panel"><h2>Project habits</h2><p>Eight things to settle early, before they turn into problems.</p>${Object.keys(HABITS).map(h => `<details><summary>${HABITS[h].n}${save.tried.includes(h) ? '<em>Tried at work</em>' : ''}</summary><p>${HABITS[h].d}</p>${ticks(h)}<button class="alt hc" data-h="${h}">Copy the checklist</button></details>`).join('')}</section></div>`; $('skills').querySelectorAll('.hc').forEach(b => b.onclick = () => copyText(checklistText(b.dataset.h), b, 'Copy the checklist')); $('skills').scrollTop = 0; $('skB').onclick = () => { Snd.fx('tap'); back ? back() : home(); }; }
 $('storyB').onclick = () => { Snd.start(); story(); };
 $('rankB').onclick = () => { Snd.start(); skills(); };
 $('startB').onclick = () => { Snd.start(); sel === 'next' ? nextWeek() : told(() => intro(sel)); };
 $('dailyB').onclick = () => { Snd.start(); told(() => intro('daily')); };
 $('bossB').onclick = () => { Snd.start(); boss(); };
+$('checkY').onclick = () => { const h = save.habit.h; if (!save.tried.includes(h)) save.tried.push(h); delete save.habit; Snd.start(); Snd.fx('end'); gain('project', 40); burst(stage.clientWidth/2, stage.clientHeight*.5, 90, PARTY, 1.2); home(); toast('+40 XP. That counts for more than any score in here.', 'good', 3000); };
+$('checkN').onclick = () => { save.habit.ask = dayKey(); keep(); Snd.start(); home(); toast("No problem. We'll ask again another day.", 'good', 2200); };
 $('dareB').onclick = () => { Snd.start(); challenge.done = true; told(() => intro(challenge.day === 'week' ? 'mon' : challenge.day, challenge.code)); };
 $('homeSnd').onclick = () => { Snd.toggle(); paintSound(); }; $('pSnd').onclick = () => { Snd.toggle(); paintSound(); };
 let before = 'run';
