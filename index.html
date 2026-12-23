@@ -142,7 +142,7 @@ h1,h2,h3,p{margin:0}h1,h2{font-family:var(--sign);font-weight:900;line-height:.9
 .ctx{font-size:15px;line-height:1.35;margin-bottom:8px;text-wrap:pretty}
 .stairs{display:flex;align-items:flex-end;gap:5px;height:88px}.stairs i{flex:1;border-radius:5px 5px 0 0;background:#33409a}.stairs i.on{background:var(--yellow)}.stairs i.me{background:var(--tomato)}
 .rank.tall .stairs{grid-column:1/-1;margin-top:14px}
-#home .alt{background:var(--cobalt);color:#fff}
+#home .alt{background:var(--cobalt);color:#fff;line-height:1.15;padding-block:7px}#home .alt small,#startB small{display:block;font-size:13px;font-weight:500;margin-top:2px}#startB{line-height:1.15;padding-block:8px}#startB small{font-size:14px}
 #dare{background:var(--yellow);color:var(--ink);border-radius:14px;padding:12px 14px;display:grid;gap:10px;font-weight:700}
 #dare p{text-align:left;font-size:17px}#dare:not([hidden])~p{display:none}#dare:not([hidden])~.cta{background:var(--cobalt);box-shadow:0 5px 0 var(--deep)}
 #desk{display:none;min-height:158px;border-radius:12px;position:relative}
@@ -180,7 +180,7 @@ h1,h2,h3,p{margin:0}h1,h2{font-family:var(--sign);font-weight:900;line-height:.9
 <h2 id="weekT"></h2>
 <div id="lift" role="group" aria-label="Choose a day"></div>
 <button class="cta" id="startB">Start Monday</button>
-<div class="two"><button class="alt" id="storyB">Story</button><button class="alt" id="dailyB">Daily shift</button><button class="alt" id="bossB">Boss round</button></div>
+<div class="two"><button class="alt" id="storyB">Meet Pickle<small>1-minute intro</small></button><button class="alt" id="dailyB">Daily shift<small>New every day</small></button><button class="alt" id="bossB">Boss round<small>Write your own</small></button></div>
 </div>
 <div id="desk"><div id="empty">Your desk. Promises you make land here.</div><div id="slots"></div></div>
 </div>
@@ -229,6 +229,7 @@ h1,h2,h3,p{margin:0}h1,h2{font-family:var(--sign);font-weight:900;line-height:.9
 .card{background:#fff;border-radius:24px;padding:22px 20px 20px;width:100%;max-width:420px;display:grid;gap:14px;animation:pop .3s cubic-bezier(.2,1.4,.4,1)}
 .card h2{font-size:46px}.card>p{font-size:17px;line-height:1.42;text-wrap:pretty}
 .demo{height:136px;border-radius:16px;background:var(--cobalt);position:relative;overflow:hidden}
+.stake+h2{font-size:36px}.demo.stake{height:auto;padding:12px 10px 11px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.stake figure{margin:0;text-align:center;color:#fff}.sw{position:relative;height:84px;background:#fff;border-radius:8px;padding:4px}.sw .ch{width:100%;height:100%;border-radius:5px;display:block}.sw .pips{right:0;left:0;bottom:8px;justify-content:center}.stake figcaption{font-size:14px;line-height:1.2;font-weight:700;margin-top:7px;text-wrap:balance}
 .demo .dw{position:absolute;left:50%;top:22px;width:170px;height:118px;margin-left:-85px;background:#fff;border-radius:10px;padding:5px}
 .demo .dw .ch{width:100%;height:100%;border-radius:6px}
 .demo .finger{position:absolute;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.8);border:4px solid #fff;box-shadow:0 0 0 3px var(--ink);left:60%;top:60%;animation:tap 1.4s infinite}
@@ -302,7 +303,7 @@ h1,h2,h3,p{margin:0}h1,h2{font-family:var(--sign);font-weight:900;line-height:.9
 .bwrap{max-width:640px;margin:0 auto;padding:14px 16px 34px;display:grid;gap:14px}
 .bwrap>header{display:flex;align-items:center;gap:10px}.bwrap h2{font-size:44px;flex:1}
 .scene{background:var(--cobalt);border-radius:22px;color:#fff;overflow:hidden;display:grid;grid-template-columns:132px minmax(0,1fr)}
-#bCap .chip{margin:0;background:#fff}#bCh{position:relative;min-height:156px}.scene .ch{position:absolute;inset:0;width:100%;height:100%}.scene p{padding:16px;font-weight:600;font-size:17px;line-height:1.35;align-self:center}
+#bCap .chip{margin:0;background:#fff}#bSit b{display:block;font:900 26px/1 var(--sign);margin-bottom:6px}#bRule{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;background:#fff;border-radius:18px;padding:14px}#bRule>b{grid-column:1/-1}#bRule div{display:grid;grid-template-columns:30px minmax(0,1fr);gap:9px;align-items:start}#bRule p{font-size:14px;line-height:1.25}#bRule p b{display:block;font-size:15px}#bCh{position:relative;min-height:156px}.scene .ch{position:absolute;inset:0;width:100%;height:100%}.scene p{padding:16px;font-weight:600;font-size:17px;line-height:1.35;align-self:center}
 #bText{width:100%;min-height:132px;border:3px solid var(--ink);border-radius:18px;padding:14px;font:500 17px/1.45 Figtree,sans-serif;color:var(--ink);background:#fff;resize:vertical;user-select:text;-webkit-user-select:text}
 .brow{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:700}
 #bOut{display:grid;gap:12px}
@@ -316,6 +317,7 @@ h1,h2,h3,p{margin:0}h1,h2{font-family:var(--sign);font-weight:900;line-height:.9
 <header><button class="ib" id="bBack" aria-label="Back to the tower"><svg viewBox="0 0 20 20"><path d="M12.5 2 4.5 10l8 8 2.3-2.3L9.100 10l5.700-5.700z"/></svg></button><h2>Boss round</h2></header>
 <p style="font-size:17px">No options this time. Write the message yourself, in 60 words or fewer.</p>
 <div class="scene"><div id="bCh"></div><p id="bSit"></p></div>
+<div id="bRule"></div>
 <div id="bCap"></div>
 <textarea id="bText" aria-label="Your message" placeholder="Start with the news"></textarea>
 <div class="brow"><span id="bCount">0 of 60 words</span><button class="quiet" id="bNext">Different situation</button></div>

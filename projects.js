@@ -6,6 +6,8 @@ const GUESTS = {
   nadia: {n: 'Nadia', d: 'Returns manager at a furniture chain'},
   arjun: {n: 'Arjun', d: 'Runs an online spice shop in Jaipur'}
 };
+// The customer in the boss round. "read" tells Claude who is reading the message.
+GUESTS.maya = {n: 'Maya', r: 'a customer', read: 'Maya, a customer of an online shop that uses an AI support chatbot called Pickle. The player is the product manager for Pickle. Maya is annoyed and knows nothing about how the company works'};
 const STEPS = {
   mon: {n: 'Discover', cap: 'discover', t: 'Requirements session', d: 'Meet {g} and find out what the business really needs.'},
   tue: {n: 'Groom',    cap: 'groom',    t: 'Backlog grooming',     d: 'Work on one story with the scrum team until everyone guesses the same size.'},

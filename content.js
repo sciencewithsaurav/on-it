@@ -452,7 +452,7 @@ const CASTS = [
 // Boss round: the player writes the message. "need" feeds the built-in checklist.
 const BOSSES = [
  {w:'mira',cap:'expect',s:"It's 4 pm. You just learned that Friday's launch will slip by a week. Mira is about to tell the press it's on time.",need:/slip|late|delay|move|week|not (be )?(ready|friday)|push/i},
- {w:'omar',cap:'care',s:'Pickle told a customer her order was cancelled. It wasn\'t, and she has already bought it somewhere else. Write to her.',need:/cancel|wrong|mistake|error|incorrect/i},
+ {w:'maya',cap:'care',s:"Pickle told Maya her order was cancelled. It wasn't, and she has already bought the same thing somewhere else. She is annoyed.",need:/cancel|wrong|mistake|error|incorrect/i},
  {w:'kenji',cap:'mistakes',s:"You changed the spec twice this week, and Kenji's team worked the weekend because of it. Write to him.",need:/chang|spec|weekend/i},
  {w:'theo',cap:'expect',s:'Theo promised a client a feature you never agreed to. The client call is tomorrow at 9. Write to him.',need:/feature|promis|client|call/i},
  {w:'ada',cap:'mistakes',s:"Ada warned you that Pickle wasn't ready. You shipped it anyway, and it went wrong. Write to her.",need:/warn|right|ship|ready|listen/i}
@@ -473,7 +473,7 @@ const PERSONAS = {
 };
 
 const DAYS = {
- mon:{n:'Monday',st:"It is launch week. Pickle 2 goes live on Friday, and everyone has questions for you.",s:'Mon',dur:76,msgs:4,par:0,cast:0,slow:0.1,pat:37,cap:2,ti:"Answer before they stop waiting",tx:'Tap the window that is calling. Then pick the reply you would be happy to see in a screenshot.'},
+ mon:{n:'Monday',st:"It is launch week. Pickle 2 goes live on Friday, and everyone has questions for you.",s:'Mon',dur:76,msgs:4,par:0,cast:0,slow:0.1,pat:37,cap:2,ti:"Answer before they stop waiting",tx:'Tap the window that is calling and pick a reply. If four windows go dark, the day is over.'},
  tue:{n:'Tuesday',st:"More shops are signing up, and people want dates from you.",s:'Tue',dur:96,msgs:5,par:0,cast:0,slow:0.14,pat:34,cap:2,ti:'Your words get a deadline',tx:'Some replies make a promise. It lands on your desk with a time on it. Tap Do it now to finish the work, or move the date before it is late.'},
  wed:{n:'Wednesday',st:"Pickle is busier than ever, and small problems are falling between teams.",s:'Wed',dur:112,msgs:5,par:3,cast:0,slow:0.17,pat:32,cap:3,ti:'Nobody owns these',tx:'Problems with no owner drop from the sky. Drag each one to the person who should have it. If it is yours, drop it on your desk.'},
  thu:{n:'Thursday',st:"One day to go. The whole company is waiting for news.",s:'Thu',dur:114,msgs:5,par:3,cast:1,slow:0.19,pat:31,cap:3,ti:'Say it to everyone',tx:'Today you also write one announcement. Tap a line to swap it, and send it before people start guessing.'},
