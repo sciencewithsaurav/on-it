@@ -15,6 +15,8 @@ A fast browser game for newer product managers. You look after Pickle, an AI tha
 - **Daily shift:** the same shift for everyone, with a score to beat.
 - **Boss round:** write the message yourself and get it scored.
 
+A first visit shows only the main game. The other days, the daily shift and the boss round open after the first day, and challenge links always work.
+
 Everything you do trains one of 18 skills across communication, accountability, responsiveness, ownership and delivery.
 
 ## Run it
