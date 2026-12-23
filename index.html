@@ -5,6 +5,17 @@
 <title>On it</title>
 <meta name="claude:search" content="On it is a fast arcade game about product management at an AI startup. The player looks after a cobalt office tower with six colleagues in lit windows, answers their messages, keeps promises before they fall due, hands parachuting problems to the right owner and writes announcements. Each week is a project with a requirements session, backlog grooming, sprint planning, product documentation and a demo. A short story introduces Pickle, the AI product being managed. Each situation earns XP in one of eighteen skills, with levels, a career ladder, a personality result and a shareable score card. Similar to a time-management game like a diner rush.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="You look after Pickle, an AI that answers customers. Six colleagues need decisions, dates and answers from you. Free to play in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="On it">
+<meta property="og:title" content="On it: can you keep the lights on?">
+<meta property="og:description" content="You look after Pickle, an AI that answers customers. Six colleagues need decisions, dates and answers from you. Free to play in your browser.">
+<meta property="og:url" content="https://sciencewithsaurav.github.io/on-it/">
+<meta property="og:image" content="https://sciencewithsaurav.github.io/on-it/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The On it office tower, with six colleagues waiting in lit windows and Pickle the robot waving from the roof">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Figtree:wght@400;500;600;700;800&display=swap">
 <style>
@@ -96,7 +107,7 @@ h1,h2,h3,p{margin:0}h1,h2{font-family:var(--sign);font-weight:900;line-height:.9
 </style>
 <div id="hud"><button class="ib" id="pauseB" aria-label="Pause"><svg viewBox="0 0 20 20"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg></button><div class="sp"></div><div id="streak" hidden></div><div id="score" aria-label="Score">0</div></div>
 <button class="ib" id="homeSnd" aria-label="Sound on or off"></button>
-<div id="share-tags"><claude-comment></claude-comment><claude-share></claude-share></div>
+<div id="share-tags"><claude-comment></claude-comment><claude-share></claude-share><button class="ib" id="homeShare" aria-label="Share the game" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1l5 5-1.700 1.700L11.200 5.600V13H8.800V5.600L6.700 7.700 5 6z"/><path d="M3 10v8h14v-8" fill="none" stroke="#0d1546" stroke-width="2.400"/></svg></button></div>
 
 <div id="tower">
 <div id="roof">
@@ -281,10 +292,10 @@ h1,h2,h3,p{margin:0}h1,h2{font-family:var(--sign);font-weight:900;line-height:.9
 @media(min-width:760px){.rwrap{grid-template-columns:repeat(2,minmax(0,1fr));padding-top:36px}.rtop,.acts,.versus,.rwrap .rank,.proj,.gains~.learn{grid-column:1/-1}.rtop{grid-template-columns:minmax(0,1fr) 210px}.acts{grid-template-columns:repeat(4,minmax(0,1fr));align-items:center}.rtop h2{font-size:104px}}
 #share{display:grid;place-items:center;background:rgba(13,21,70,.7);padding:16px;z-index:50}
 #share .card{max-width:380px}#shImg{width:100%;max-height:50vh;object-fit:contain;border-radius:14px;display:block;user-select:auto;-webkit-user-select:auto}
-#share p{font-size:15px}
+#share p{font-size:15px}#shSend:not([hidden])~#shCopy{background:var(--mist);color:var(--cobalt);box-shadow:none;font-size:16px;min-height:48px;font-weight:700}
 </style>
 <div class="scr" id="result" hidden></div>
-<div class="scr" id="share" hidden><div class="card" role="dialog" aria-modal="true" aria-label="Challenge a friend"><img id="shImg" alt="Your result card"><button class="cta" id="shCopy">Copy challenge</button><button class="alt" id="shSave" hidden style="background:var(--mist)">Save image</button><p id="shNote">Paste it anywhere. The link opens the same shift with your score to beat.</p><button class="quiet" id="shX">Close</button></div></div>
+<div class="scr" id="share" hidden><div class="card" role="dialog" aria-modal="true" aria-label="Challenge a friend"><img id="shImg" alt="Your result card"><button class="cta" id="shSend" hidden>Share</button><button class="cta" id="shCopy">Copy challenge</button><button class="alt" id="shSave" hidden style="background:var(--mist)">Save image</button><p id="shNote">Paste it anywhere. The link opens the same shift with your score to beat.</p><button class="quiet" id="shX">Close</button></div></div>
 
 <style>
 #boss,#skills{background:var(--yellow)}#skills .panel{gap:18px}#skills .panel h2{font-size:32px}

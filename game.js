@@ -507,9 +507,16 @@ async function share(r) {
   $('share').hidden = false; $('shImg').removeAttribute('src'); $('shCopy').textContent = 'Copy challenge'; $('shNote').textContent = r.day === 'daily' ? 'Paste it anywhere. The link opens this exact shift, with your score to beat.' : 'Paste it anywhere. The link opens the game with your score to beat.'; $('shCopy').focus();
   $('shCopy').onclick = async () => { const t = shareText(r); try { await navigator.clipboard.writeText(t); $('shCopy').textContent = 'Copied'; } catch (e) { const a = document.createElement('textarea'); a.value = t; $('share').append(a); a.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (x) {} a.remove(); $('shCopy').textContent = ok ? 'Copied' : 'Copy challenge'; if (!ok) $('shNote').textContent = t; } };
   try { blob = await drawCard(r); $('shImg').src = URL.createObjectURL(blob); } catch (e) { $('shImg').hidden = true; }
+  if (ON_WEB) { // on the website the browser's own share menu and downloads are available
+    $('shSend').hidden = !navigator.share; $('shSend').onclick = () => navigator.share({text:shareText(r)}).catch(() => {});
+    if (blob) { $('shSave').hidden = false; $('shSave').onclick = () => { const a = document.createElement('a'); a.href = $('shImg').src; a.download = 'on-it-result.png'; a.click(); }; }
+    return;
+  }
   dl = dl || await window.claude?.use?.('downloads').catch(() => null); if (dl && blob) { $('shSave').hidden = false; $('shSave').onclick = () => dl.save({filename:'on-it-result.png', data:blob}).catch(() => {}); }
 }
 $('shX').onclick = () => $('share').hidden = true;
+$('homeShare').hidden = !ON_WEB;
+$('homeShare').onclick = async () => { const t = `Can you keep the lights on? On it is a free browser game about being a product manager.\n${SHARE_URL}`; if (navigator.share) { navigator.share({text:t}).catch(() => {}); return; } try { await navigator.clipboard.writeText(t); toast('Link copied. Paste it anywhere.', 'good'); } catch (e) { toast(SHARE_URL, 'good', 6000); } };
 
 /* ---------- boss round ---------- */
 let bossI = 0, sample = null, sending = false;

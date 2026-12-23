@@ -1,5 +1,9 @@
 # On it
 
+[![The On it office tower, with colleagues waiting in lit windows](preview.png)](https://sciencewithsaurav.github.io/on-it/)
+
+**[Play it in your browser](https://sciencewithsaurav.github.io/on-it/)**
+
 A fast browser game for newer product managers. You look after Pickle, an AI that answers customers for shops and banks, and six colleagues in an office tower need decisions, dates and answers from you. Keep your word, and their lights stay on.
 
 ## How it plays
@@ -25,6 +29,7 @@ Open `index.html` in a browser. There is nothing to build or install. Progress i
 | `content.js` | Situations, skills, announcements, career levels and day settings |
 | `projects.js` | The four weekly projects and their sessions |
 | `game.js` | Game logic, characters and sound |
+| `preview.png` | The picture that shows when the link is shared |
 
 To change the wording or add situations, edit `content.js` and `projects.js`.
 
