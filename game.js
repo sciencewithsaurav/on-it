@@ -234,7 +234,8 @@ function begin(day, code) {
 function hud() { $('score').textContent = G.score.toLocaleString('en-US'); const s = $('streak'), m = mult(); s.hidden = m < 2; if (s.textContent !== '×' + m) { s.textContent = '×' + m; s.classList.remove('bump'); void s.offsetWidth; s.classList.add('bump'); } }
 const mult = () => clamp(1 + Math.floor(G.streak/2), 1, 5);
 const mark = (k, got, max = 1) => { G.S[k][0] += got*max; G.S[k][1] += max; };
-function win(base, el, streak = true) { if (streak) G.streak++; const p = Math.round(base*mult()/10)*10; G.score += p; hud(); face('joy'); if (el && p) points(el, '+' + p); return p; }
+function win(base, el, streak = true) { if (streak) G.streak++; G.m = mult(); const p = Math.round(base*mult()/10)*10; G.score += p; hud(); face('joy'); if (el && p) points(el, '+' + p); return p; }
+const times = () => G.m > 1 ? `, times ${G.m} for your streak` : '';
 function lose() { G.streak = 0; hud(); face('bad'); }
 function trust(id, d) { const was = G.trust[id], now = clamp(was + d, 0, 3); G.trust[id] = now; pips(id, now); if (was && !now) { Snd.fx('out'); toast(`${PEOPLE[id].n} has stopped counting on you. Lights out.`, 'bad', 3000); } }
 function glow(id, m, s = 2.4) { G.glow[id] = {m, s}; }
@@ -277,14 +278,14 @@ function answer(id, i) {
   if (G.mode !== 'sheet') return; const a = G.act[id], r = a.m.r[i], p = PEOPLE[id], f = a.left/a.life, said = r.x.replace('{t}', dueText(a.due[i]));
   G.mode = 'feedback'; delete G.act[id]; unbubble(id); idleLabel(id);
   const fast = a.ack ? .85 : f > .5 ? 1 : f > .22 ? .75 : .5; mark('r', fast); if (a.ack) mark('a', 1, .5); mark('c', r.q/2); if (a.m.k !== 'c') mark(a.m.k, r.q/2); const g = gain(a.m.cap, [5,12,30][r.q]);
-  let pts = 0;
-  if (r.q === 2) { trust(id, 1); pts = win(100 + (fast === 1 ? 50 : fast > .7 ? 20 : 0), null); Snd.fx('good', Math.min(G.streak, 7)); glow(id, 'joy'); }
-  else if (r.q === 1) { pts = win(40, null, false); G.streak = Math.max(0, G.streak - 1); hud(); Snd.fx('meh'); glow(id, 'wait'); }
+  let pts = 0, sum = 'No points, and your streak starts again.'; const bonus = fast === 1 ? 50 : fast > .7 ? 20 : 0, bi = a.m.r.findIndex(z => z.q === 2), best = a.m.r[bi].x.replace('{t}', dueText(a.due[bi]));
+  if (r.q === 2) { trust(id, 1); pts = win(100 + bonus, null); sum = `100 for a strong reply${bonus ? `, plus ${bonus} for speed` : ''}${times()}.${bonus < 50 ? ' Answer sooner to earn 50 for speed.' : ''}`; Snd.fx('good', Math.min(G.streak, 7)); glow(id, 'joy'); }
+  else if (r.q === 1) { pts = win(40, null, false); sum = `40 for a half-right reply${times()}. A strong one earns 100 or more.`; G.streak = Math.max(0, G.streak - 1); hud(); Snd.fx('meh'); glow(id, 'wait'); }
   else { lose(); trust(id, -1); Snd.fx('bad'); glow(id, 'mad'); }
   Snd.fx('slam');
   G.log.push({w:id, m:a.m.m, x:said, q:r.q, g:r.g, y:a.m.y, best:a.m.r.find(z => z.q === 2).x.replace('{t}', '3 pm')});
   if (r.p && a.due[i] !== null) addPromise(id, r.p[0], a.due[i], r.p[2], r.q);
-  const s = $('sheet'); s.innerHTML = `<div class="port">${ch(id, r.q === 2 ? 'joy' : r.q ? 'wait' : 'mad', {bare:1})}</div><header><div>${p.n}, ${p.r}<small>${p.d}</small></div></header><div id="fb"><div class="mw"><div class="mine">${esc(said)}</div><div class="stamp q${r.q}">${esc(r.g)}</div></div><div class="theirs">${esc(r.b)}</div><p class="lesson">${esc(a.m.y)}</p>${capGain(g)}</div><button class="cta" id="fbGo">${pts ? `Take ${pts} points` : 'Back to it'}</button>`;
+  const s = $('sheet'); s.innerHTML = `<div class="port">${ch(id, r.q === 2 ? 'joy' : r.q ? 'wait' : 'mad', {bare:1})}</div><header><div>${p.n}, ${p.r}<small>${p.d}</small></div></header><div id="fb"><div class="mw"><div class="mine">${esc(said)}</div><div class="stamp q${r.q}">${esc(r.g)}</div></div><div class="theirs">${esc(r.b)}</div><p class="lesson"><b>${esc(r.g)}:</b> ${STAMPS[r.g]} ${esc(a.m.y)}</p>${r.q < 2 ? `<p class="better"><b>Stronger reply</b>${esc(best)}</p>` : ''}${capGain(g)}</div><p class="sum">${sum}</p><button class="cta" id="fbGo">${pts ? `Take ${pts} points` : 'Back to it'}</button>`;
   const go = s.querySelector('#fbGo'); go.onclick = () => { closeSheet(); if (G.prom.length && !save.kept && !G.tips.hold) { G.tips.hold = 1; toast('Your promise is on your desk. Tap "Do it now" to finish it before it is due.', 'good', 4500); } };
   go.focus({preventScroll:true}); if (r.q === 2 || g.up) burst(stage.clientWidth/2, stage.clientHeight*.55, g.up ? 80 : 36, PARTY); if (g.up) Snd.fx('end');
 }
@@ -314,9 +315,9 @@ function jolt() { stage.classList.remove('jolt'); void stage.offsetWidth; stage.
 /* falling problems */
 const CHUTE = '<svg viewBox="0 0 120 74" aria-hidden="true"><path d="M8 40 44 74M112 40 76 74M42 42l12 32M78 42 66 74" stroke="#0d1546" stroke-width="2.500"/><path d="M6 42C6-10 114-10 114 42c-8-8-18-8-24 0-8-8-20-8-30 0-10-8-22-8-30 0-6-8-16-8-24 0z" fill="#ff4a32"/><path d="M60 3c14 4 24 18 30 39-8-8-20-8-30 0-10-8-22-8-30 0C36 21 46 7 60 3z" fill="#fff"/><path d="M60 3c6 6 10 20 11 34-4 0-7 2-11 5-4-3-7-5-11-5 1-14 5-28 11-34z" fill="#ff4a32"/></svg>';
 function spawnParcel() {
-  const [n, own] = G.par[G.pi++], el = document.createElement('button'); el.className = 'parcel'; el.innerHTML = CHUTE + '<b></b>'; el.lastChild.textContent = n; el.setAttribute('aria-label', `Nobody owns this: ${n}. Press Enter, then choose a person.`);
+  const [n, own, job] = G.par[G.pi++], el = document.createElement('button'); el.className = 'parcel'; el.innerHTML = CHUTE + '<b></b>'; el.lastChild.textContent = n; el.setAttribute('aria-label', `Nobody owns this: ${n}. Press Enter, then choose a person.`);
   const w = stage.clientWidth, tw = Math.min($('tower').clientWidth, w), side = G.pi % 2 ? .2 : .56;
-  const p = {n, own, el, x:(w - tw)/2 + tw*side - 20 + Math.random()*30, y:-130, sway:Math.random()*6, tries:0}; p.x = clamp(p.x, 4, w - 146); G.parcels.push(p); stage.append(el); Snd.fx('ping', 6);
+  const p = {n, own, job, el, x:(w - tw)/2 + tw*side - 20 + Math.random()*30, y:-130, sway:Math.random()*6, tries:0}; p.x = clamp(p.x, 4, w - 146); G.parcels.push(p); stage.append(el); Snd.fx('ping', 6);
   if (!G.tips.par && (G.day === 'wed' || G.day === 'daily')) { G.tips.par = 1; toast('Nobody owns this. Drag it to the right person.', 'good', 4500); }
   let sx, sy, ox, oy, moved, down = false;
   el.addEventListener('pointerdown', e => { if (G.mode !== 'run') return; e.preventDefault(); down = true; moved = false; sx = e.clientX; sy = e.clientY; ox = p.x; oy = p.y; if (G.held && G.held !== p) letGo(G.held); pick(p); try { el.setPointerCapture(e.pointerId); } catch (x) {} });
@@ -335,10 +336,10 @@ function assign(p, id) {
   letGo(p); const right = p.own.includes(id), el = id === 'me' ? $('desk') : W[id].el, owner = PEOPLE[p.own[0]]?.n;
   if (right || id === 'me') { G.parcels = G.parcels.filter(q => q !== p); p.el.remove(); }
   if (right) { mark('o', p.tries ? .6 : 1, 1.4); win(p.tries ? 50 : 90, el); const xp = p.tries ? 8 : 15; gain('owner', xp); Snd.fx('good', 3);
-    if (id === 'me') { if (G.prom.length < 4) addPromise(null, p.n, Math.min(540, Math.ceil((G.t + 170)/30)*30), 1.5); toast(`Yes, this one is yours, +${xp} XP. Tap "Do it now" to finish it.`, 'good'); }
-    else { glow(id, 'joy'); const s = stage.getBoundingClientRect(), b = el.getBoundingClientRect(); burst(b.left - s.left + b.width/2, b.top - s.top + b.height/2, 22, PARTY); toast(`${PEOPLE[id].n}: "Mine." +${xp} XP in problem ownership.`, 'good', 1900); } }
+    if (id === 'me') { if (G.prom.length < 4) addPromise(null, p.n, Math.min(540, Math.ceil((G.t + 170)/30)*30), 1.5); toast(`Yes, ${p.job.charAt(0).toLowerCase() + p.job.slice(1)} is your job. +${xp} XP. Tap "Do it now" to finish it.`, 'good'); }
+    else { glow(id, 'joy'); const s = stage.getBoundingClientRect(), b = el.getBoundingClientRect(); burst(b.left - s.left + b.width/2, b.top - s.top + b.height/2, 22, PARTY); toast(`${PEOPLE[id].n}: "Mine. ${p.job} is my job." +${xp} XP`, 'good', 2300); } }
   else if (id === 'me') { mark('o', .5, 1.4); if (G.prom.length < 4) addPromise(null, p.n, Math.min(540, Math.ceil((G.t + 150)/30)*30), 3.4); Snd.fx('meh'); toast(`You took ${owner}'s job. It takes you twice as long.`, '', 3000); }
-  else { p.tries++; mark('o', .2, .4); Snd.fx('bad'); lose(); glow(id, 'mad', 1.4); toast(`${PEOPLE[id].n}: "Not mine. ${owner ? 'Try ' + owner : 'I think it is yours'}."`, 'bad', 2600); p.y = Math.max(60, Math.min(p.y, stage.clientHeight*.34)); }
+  else { p.tries++; mark('o', .2, .4); Snd.fx('bad'); lose(); glow(id, 'mad', 1.4); toast(`${PEOPLE[id].n}: "Not mine. ${p.job} is ${owner ? owner + "'s" : 'your'} job."`, 'bad', 3200); p.y = Math.max(60, Math.min(p.y, stage.clientHeight*.34)); }
 }
 function crash(p) { G.parcels = G.parcels.filter(q => q !== p); if (G.held === p) letGo(p); mark('o', 0, 1.4); lose(); jolt(); Snd.fx('crash'); burst(p.x + 70, stage.clientHeight - 205, 60, SMOKE, 1.1); p.el.remove(); const o = p.own[0]; if (o !== 'me') { trust(o, -1); glow(o, 'mad'); }
   toast('Crash. Everyone thought someone else had it.', 'bad', 2800); G.log.push({w:o === 'me' ? 'mira' : o, m:`Nobody owns this: ${p.n}`, x:null, q:-.4, g:'Hot potato', y:'Problems with no name on them always land. Give each one a person and a date.', best:o === 'me' ? "This one is mine. I'll have an answer by tomorrow at noon." : `${PEOPLE[o].n}, can you take this one? I need it by tomorrow at noon.`}); }
@@ -346,14 +347,15 @@ function crash(p) { G.parcels = G.parcels.filter(q => q !== p); if (G.held === p
 /* the announcement */
 function openCast() {
   const c = G.cast; G.mode = 'cast'; G.castLeft = 60; G.castDone = true; Snd.muffle(true); Snd.fx('ping', 8); for (const p of G.parcels) letGo(p);
-  const pickd = G.castMix.map((m, i) => c.l[i][1][m[0]][1] === 2 ? 1 : 0), txt = i => c.l[i][1][G.castMix[i][pickd[i]]], s = $('cast');
-  s.innerHTML = `<p class="brief">Announcement</p>${capChip('plain')}<p class="ctx">${esc(c.i)}</p><p class="said" style="margin:0">${esc(c.s)}</p><div class="pbar"><i></i></div><div class="swap">${c.l.map(([h], i) => `<button data-i="${i}"><small>${h}</small><span>${esc(txt(i)[0])}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h15l-4-4M20 15H5l4 4"/></svg><em class="dots">${[0,1,2].map(k => `<i class="${k === pickd[i] ? 'on' : ''}"></i>`).join('')}</em></button>`).join('')}</div><button class="cta" id="cGo">Send to: ${esc(c.to.toLowerCase().replace('mira, ceo','Mira'))}</button><p style="text-align:center;font-size:14px;margin-top:10px;font-weight:600">Tap a line to swap it.</p>`;
+  const pickd = G.castMix.map((m, i) => c.l[i][1][m[0]][1] === 2 ? 1 : 0), txt = i => c.l[i][1][G.castMix[i][pickd[i]]], top = i => c.l[i][1].find(z => z[1] === 2)[0], to = c.to.replace(', CEO', '').replace(/^(All|The)/, z => z.toLowerCase()), s = $('cast');
+  s.innerHTML = `<p class="brief">Message to ${esc(to)}</p>${capChip('plain')}<p class="ctx">${esc(c.i)}</p><p class="said" style="margin:0">${esc(c.s)}</p><div class="pbar"><i></i></div><p class="how">Each line has three versions. Tap a line to change it, and keep the clearest one.</p><div class="swap">${c.l.map(([h], i) => `<button data-i="${i}"><small>${h}</small><span>${esc(txt(i)[0])}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h15l-4-4M20 15H5l4 4"/></svg><em class="dots">${[0,1,2].map(k => `<i class="${k === pickd[i] ? 'on' : ''}"></i>`).join('')}</em></button>`).join('')}</div><button class="cta" id="cGo">Send to ${esc(to)}</button>`;
   s.hidden = false; $('veil').hidden = false;
   s.querySelectorAll('.swap button').forEach(b => b.onclick = () => { const i = +b.dataset.i; pickd[i] = (pickd[i] + 1) % 3; b.querySelector('span').textContent = txt(i)[0]; b.querySelectorAll('.dots i').forEach((d, k) => d.classList.toggle('on', k === pickd[i])); b.classList.remove('flip'); void b.offsetWidth; b.classList.add('flip'); Snd.fx('tap'); });
   const send = late => { const sum = c.l.reduce((n, _, i) => n + txt(i)[1], 0), good = late ? 0 : sum; mark('c', good/6, 3); mark('r', late ? 0 : 1); const q = good >= 5 ? 2 : good >= 3 ? 1 : 0; G.mode = 'feedback'; let pts = 0; const g = late ? null : gain('plain', Math.max(5, good*10));
-    if (q === 2) { pts = win(good*50, null); Snd.fx('good', 7); burst(stage.clientWidth/2, stage.clientHeight*.4, 70, PARTY, 1.2); IDS.forEach(id => glow(id, 'joy')); } else if (q) { pts = win(80, null, false); Snd.fx('meh'); } else { lose(); Snd.fx('bad'); trust('mira', -1); IDS.forEach(id => glow(id, 'mad')); }
-    G.log.push({w:'mira', m:c.s, x:late ? null : c.l.map((_, i) => txt(i)[0]).join(' '), q:late ? -1 : q, g:q === 2 ? 'Straight talk' : 'Fog machine', y:c.y, best:c.l.map(l => l[1].find(z => z[1] === 2)[0]).join(' ')});
-    s.innerHTML = `<div id="fb"><div class="mw"><div class="mine">${late ? 'Nothing was sent.' : c.l.map((_, i) => esc(txt(i)[0])).join('<br>')}</div><div class="stamp q${q}">${late ? 'Ghost mode' : ['Fog machine','Half there','Straight talk'][q]}</div></div>${q === 2 ? '<div style="height:58px"></div>' : `<div class="theirs">Stronger: ${esc(c.l.map(l => l[1].find(z => z[1] === 2)[0]).join(' '))}</div>`}<p class="lesson">${esc(c.y)}</p>${g ? capGain(g) : ''}</div><button class="cta" id="fbGo">${pts ? `Take ${pts} points` : 'Back to it'}</button>`; Snd.fx('slam'); const go = s.querySelector('#fbGo'); go.onclick = closeSheet; go.focus({preventScroll:true}); };
+    if (q === 2) { pts = win(good*50, null); Snd.fx('good', 7); burst(stage.clientWidth/2, stage.clientHeight*.4, 70, PARTY, 1.2); IDS.forEach(id => glow(id, 'joy')); } else if (q) { pts = win(good*50, null, false); Snd.fx('meh'); } else { pts = good ? win(good*50, null, false) : 0; lose(); Snd.fx('bad'); trust('mira', -1); IDS.forEach(id => glow(id, 'mad')); }
+    G.log.push({w:'mira', m:`${c.i} ${c.s}`, x:late ? null : c.l.map((_, i) => txt(i)[0]).join(' '), q:late ? -1 : q, g:q === 2 ? 'Straight talk' : 'Fog machine', y:c.y, best:c.l.map(l => l[1].find(z => z[1] === 2)[0]).join(' ')});
+    const st = late ? 'Ghost mode' : ['Fog machine','Half there','Straight talk'][q];
+    s.innerHTML = `<div class="verd"><span class="stamp in q${q}">${st}</span><span>${good*50}/300</span></div><div id="fb"><p class="lesson" style="margin-top:8px"><b>${st}:</b> ${late ? 'Nothing was sent, so people started guessing.' : STAMPS[st]} ${esc(c.y)}</p><div class="cmp">${c.l.map(([h], i) => { const [t, n] = late ? ['Nothing', 0] : txt(i); return `<div class="n${n}"><small>${h}<em>${n*50} of 100</em></small><p>${esc(t)}</p>${n < 2 ? `<p class="fix"><b>Clearer:</b> ${esc(top(i))}</p>` : ''}</div>`; }).join('')}</div>${g ? capGain(g) : ''}</div><p class="sum">${late ? 'No points, and your streak starts again.' : `${good*50} of 300 for clarity${good ? times() : ''}.`}</p><button class="cta" id="fbGo">${pts ? `Take ${pts} points` : 'Back to it'}</button>`; Snd.fx('slam'); const go = s.querySelector('#fbGo'); go.onclick = closeSheet; go.focus({preventScroll:true}); };
   G.castSend = send; $('cGo').onclick = () => send(false);
 }
 
@@ -376,7 +378,7 @@ function openSession() {
   const done = (q, head, more, y) => {
     q = clamp(q, 0, 1); G.sessQ = q; mark('d', q, 3); if (G.day !== 'daily') { save.proj[step] = q; keep(); }
     const pts = q >= .3 ? win(Math.round(q*300), null, q >= .75) : 0, x = gain(T.cap, Math.max(5, Math.round(q*60))); if (!pts) lose(); Snd.fx('slam'); Snd.fx(q >= .75 ? 'good' : q >= .5 ? 'meh' : 'bad', 5); if (q >= .75 || x.up) burst(stage.clientWidth/2, stage.clientHeight*.35, 80, PARTY, 1.2);
-    B.innerHTML = `<div class="verd"><span class="q${q >= .75 ? 2 : q >= .5 ? 1 : 0}">${head}</span><span>${Math.round(q*100)}%</span></div>${more}<p class="lesson" style="margin:0">${esc(y)}</p>${capGain(x)}<button class="cta" id="mGo">${pts ? `Take ${pts} points` : 'Back to it'}</button>`; el.scrollTop = 0;
+    B.innerHTML = `<div class="verd"><span class="q${q >= .75 ? 2 : q >= .5 ? 1 : 0}">${head}</span><span>${Math.round(q*100)}%</span></div>${more}<p class="lesson" style="margin:0">${esc(y)}</p>${capGain(x)}<p class="sum" style="margin:0">${pts ? `${Math.round(q*300)} of 300 for this session${times()}.` : 'Under 30%, so no points this time.'}</p><button class="cta" id="mGo">${pts ? `Take ${pts} points` : 'Back to it'}</button>`; el.scrollTop = 0;
     $('mGo').onclick = () => { el.hidden = true; el.innerHTML = ''; G.mode = 'run'; Snd.muffle(false); last = 0; };
   };
   ({
