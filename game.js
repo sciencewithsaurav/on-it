@@ -461,7 +461,9 @@ function frame(now) {
   const out = IDS.filter(i => !G.trust[i]).length; if (out >= 4) return finish(true);
   if (G.t >= 540) { G.qi = G.queue.length; if (!waiting && !G.parcels.length && !G.prom.length) finish(false); }
 }
-function demo() { const id = IDS[[2,1,5,0,4,3][demoI++ % 6]], lines = {mira:'Are we launching?',theo:'I said yes. We can, right?',kenji:'How fast is fast?',ines:'Which one?',ada:'Ship it?',omar:'Free yacht. In writing.'}; for (const i of IDS) { if (W[i].bub) unbubble(i); mood(i, 'calm'); } mood(id, demoI % 4 ? 'wait' : 'mad'); bubble(id, lines[id], 'idle'); }
+// the home screen shows what is at stake: trust dots, and one window that has already gone dark
+const STAKE = {mira:3, theo:0, kenji:2, ines:3, ada:1, omar:3};
+function demo() { const id = IDS[[2,0,5,3,4][demoI++ % 5]], lines = {mira:'Are we launching?',theo:'I said yes. We can, right?',kenji:'How fast is fast?',ines:'Which one?',ada:'Ship it?',omar:'Free yacht. In writing.'}; for (const i of IDS) { if (W[i].bub) unbubble(i); mood(i, STAKE[i] ? 'calm' : 'out'); } mood(id, demoI % 4 ? 'wait' : 'mad'); bubble(id, lines[id], 'idle'); }
 
 /* ---------- results ---------- */
 const pct = S => Object.fromEntries(SK.map(k => [k, S[k][1] ? Math.round(100*S[k][0]/S[k][1]) : null]));
@@ -562,7 +564,7 @@ let sel = 'mon';
 const open = d => d === 'mon' || save.week[WEEK[WEEK.indexOf(d) - 1]] || save.week[d], weekDone = () => WEEK.every(d => save.week[d]);
 function nextWeek() { save.past.push({n:project().n, t:outcome().t}); save.wk++; save.week = {}; save.proj = {}; save.paid = false; keep(); home(); intro('mon'); }
 function home() {
-  closeAll(); document.querySelectorAll('.parcel,.pts').forEach(e => e.remove()); G = null; show('home'); sky(0); sel = WEEK.find(d => !save.week[d]) || 'next'; $('weekT').textContent = `Week ${save.wk + 1}: ${project().n}`; lift(); demoT = 0; for (const id of IDS) { unbubble(id); idleLabel(id); pips(id, 0); W[id].el.querySelector('.pips').hidden = true; W[id].el.classList.remove('target','over'); W[id].el.tabIndex = -1; }
+  closeAll(); document.querySelectorAll('.parcel,.pts').forEach(e => e.remove()); G = null; show('home'); sky(0); sel = WEEK.find(d => !save.week[d]) || 'next'; $('weekT').textContent = `Week ${save.wk + 1}: ${project().n}`; lift(); demoT = 0; for (const id of IDS) { unbubble(id); idleLabel(id); pips(id, STAKE[id]); W[id].el.classList.remove('target','over'); W[id].el.tabIndex = -1; }
   $('tag').hidden = totalXp() > 0; $('rankB').hidden = !totalXp(); $('rankB').innerHTML = rankCard(); face('ok');
   $('dare').hidden = !challenge || challenge.done; if (challenge) $('dareT').textContent = `Someone scored ${challenge.score.toLocaleString('en-US')} ${challenge.day === 'week' ? 'over a whole week' : challenge.day === 'daily' ? 'on a daily shift' : 'on ' + DAYS[challenge.day].n}. Can you beat it?`;
 }
