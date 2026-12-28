@@ -595,7 +595,8 @@ const Net = (() => {
     try { const r = await fetch(`${DB.url}/rest/v1/rpc/onit_${fn}`, {method:'POST', headers:{'content-type':'application/json', apikey:DB.key}, body:JSON.stringify(args), signal:ab.signal}); if (!r.ok) return; const t = await r.text(); return t ? JSON.parse(t) : null; } catch (e) { return; } finally { clearTimeout(tm); }
   }
   const hit = e => { if (on && kept && !quiet) call('hit', {e}); };
-  const once = (e, k = e) => { if (save.hits[k]) return; save.hits[k] = 1; keep(); hit(e); };
+  // the share of new players who come back only makes sense for players counted as new
+  const once = (e, k = e) => { if (save.hits[k] || (!save.hits.new && ['first_done','returned','week_later'].includes(e))) return; save.hits[k] = 1; keep(); hit(e); };
   // a random number for this browser, so that one player gets one vote
   const me = () => { if (!save.id) { const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128; const h = [...b].map(x => x.toString(16).padStart(2, '0')).join(''); save.id = `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`; keep(); } return save.id; };
   function visit() {
@@ -618,6 +619,7 @@ function strip() { const n = wday(), from = Math.floor((n - 1)/5)*5 + 1, first =
 
 /* ---------- the daily dilemma ---------- */
 const BACK = '<svg viewBox="0 0 20 20"><path d="M12.5 2 4.5 10l8 8 2.3-2.3L9.100 10l5.700-5.700z"/></svg>';
+for (const d of DILEMMAS) d.t = d.t.replace(/(\d) (am|pm)\b/g, '$1\u00a0$2'); // keep "9 pm" on one line
 const dilOf = n => DILEMMAS[(n - 1) % DILEMMAS.length];
 let dilN = 1, tally;
 function dilemma(n) { const t = wday(); dilN = n >= 1 && n <= t + 1 ? n : t; tally = undefined; show('dil'); paintDil(); $('dil').scrollTop = 0; if (save.votes[dilN] !== undefined) sendVote(); }
