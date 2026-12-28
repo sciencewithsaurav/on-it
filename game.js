@@ -1,7 +1,7 @@
 {
 const ON_WEB = location.hostname.endsWith('github.io');
-// the address that challenge links open: this site when hosted on GitHub Pages, the Claude page otherwise
-const SHARE_URL = ON_WEB ? location.origin + location.pathname : 'https://claude.ai/artifact/QMru3gX2xDC4aLDqsgGiA4';
+// every shared link opens the public website, because the Claude page may be private
+const SHARE_URL = 'https://sciencewithsaurav.github.io/on-it/';
 const $ = id => document.getElementById(id), stage = $('stage');
 const IDS = Object.keys(PEOPLE), WEEK = ['mon','tue','wed','thu','fri'], SK = ['c','a','r','o','d'], BK = ['c','a','r','o'];
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -12,7 +12,7 @@ const pad = n => String(n).padStart(2,'0');
 const dayKey = (d = new Date()) => d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate());
 
 /* ---------- saved progress (this browser only) ---------- */
-let save = {best:{}, lights:{}, used:[], week:{}, daily:{}, mute:false, xp:{}, boss:{}, story:false, wk:0, proj:{}, past:[], pace:1, plan:{}, tried:[]};
+let save = {best:{}, lights:{}, used:[], week:{}, daily:{}, mute:false, xp:{}, boss:{}, story:false, wk:0, proj:{}, past:[], pace:1, plan:{}, tried:[], days:[], votes:{}, hits:{}, team:null};
 try { save = Object.assign(save, JSON.parse(localStorage.getItem('onit.v1') || '{}')); } catch (e) {}
 const keep = () => { try { localStorage.setItem('onit.v1', JSON.stringify(save)); } catch (e) {} };
 
@@ -492,23 +492,24 @@ const pct = S => Object.fromEntries(SK.map(k => [k, S[k][1] ? Math.round(100*S[k
 function persona(P) { const k = SK.filter(i => P[i] !== null); if (!k.length) return PERSONAS.r0; const lo = k.reduce((a, b) => P[b] < P[a] ? b : a), hi = k.reduce((a, b) => P[b] > P[a] ? b : a); return k.every(i => P[i] >= 82) ? PERSONAS.all : P[lo] < 62 ? PERSONAS[lo + 0] : PERSONAS[hi + 1]; }
 let R0 = null;
 function finish(early) {
-  G.over = true; closeAll(); Snd.music(0); Snd.fx(early ? 'crash' : 'end'); if (early) jolt(); else if (IDS.every(i => G.trust[i] > 0)) burst(stage.clientWidth/2, stage.clientHeight*.3, 120, PARTY, 1.5);
+  G.over = true; closeAll(); played(); Net.once('first_done'); Net.hit('day_done'); Snd.music(0); Snd.fx(early ? 'crash' : 'end'); if (early) jolt(); else if (IDS.every(i => G.trust[i] > 0)) burst(stage.clientWidth/2, stage.clientHeight*.3, 120, PARTY, 1.5);
   const first = fresh(); if (first) unlocked = true;
   const day = G.day, res = {first, day, code:G.code, name:G.D.n, early, score:G.score, trust:{...G.trust}, S:G.S, log:G.log, xp:G.xp, rank0:G.rank0, sess:G.sessQ === undefined ? null : {step:G.sess.step, q:G.sessQ, n:G.sess.p.n}};
   save.best[day] = Math.max(save.best[day] || 0, G.score); save.lights[day] = IDS.filter(i => G.trust[i]).length;
-  if (day === 'daily') save.daily = {[G.code]:Math.max(save.daily[G.code] || 0, G.score)}; else save.week[day] = {S:G.S, score:G.score, trust:G.trust}; keep();
+  if (day === 'daily') save.daily = {[G.code]:Math.max(save.daily[G.code] || 0, G.score)}; else { save.week[day] = {S:G.S, score:G.score, trust:G.trust}; syncTeam(); } keep();
   setTimeout(() => { if (G?.over) results(res); }, early ? 900 : 1300);
 }
 function weekResult() { const w = WEEK.map(d => save.week[d]), S = {}; for (const k of SK) S[k] = [0,1].map(i => w.reduce((n, d) => n + (d.S[k] || [0,0])[i], 0)); return {day:'week', name:`Week ${save.wk + 1}`, score:w.reduce((n, d) => n + d.score, 0), S, trust:Object.fromEntries(IDS.map(i => [i, Math.round(w.reduce((n, d) => n + d.trust[i], 0)/5)])), log:[]}; }
 function results(r) {
   R0 = r; const P = pct(r.S), who = r.persona = persona(P), lit = IDS.filter(i => r.trust[i]).length, sm = n => n >= 3 ? 'joy' : n === 2 ? 'calm' : n ? 'mad' : 'out';
   const L = r.log.slice().sort((a, b) => a.q - b.q)[0], n = WEEK.indexOf(r.day), nextDay = n < 0 ? null : WEEK[n + 1], full = WEEK.every(d => save.week[d]), out = r.day === 'week' ? outcome() : null;
+  if (out) Net.once('week_done', 'w' + save.wk);
   if (out && out.xp && !save.paid) { save.paid = true; gain('project', out.xp); }
   const ch0 = challenge && challenge.day === r.day && (r.day !== 'daily' || challenge.code === r.code) ? challenge : null;
   const learn = L ? (L.q === 2 ? `<section class="learn"><h3>Keep doing this</h3><p>${PEOPLE[L.w].n} asked: ${esc(L.m)}</p><div class="mine">${esc(L.x)}</div><p>${esc(L.y)}</p></section>` : `<section class="learn"><h3>Say this next time</h3><div class="theirs">${esc(L.m)}</div>${L.x ? `<div class="mine you">${esc(L.x)}</div><p class="note">What you said</p>` : '<p class="note">You said nothing</p>'}<div class="mine">${esc(L.best)}</div><p class="note">Stronger</p><p>${esc(L.y)}</p></section>`) : r.day !== 'week' ? '' : `<section class="learn"><h3>Your week, day by day</h3>${WEEK.map(d => `<p style="display:flex;justify-content:space-between;font-weight:700"><span>${DAYS[d].n}</span><span>${save.week[d].score.toLocaleString('en-US')}</span></p>`).join('')}</section>`;
   $('result').innerHTML = `<div class="rwrap"><section class="rtop"><div><h3>${r.early ? `${r.name} ended early. You are` : r.day === 'week' ? 'After five days, you are' : `${r.name} is done. You are`}</h3><h2>${who.n.split(' ').map(w => `<span style="white-space:nowrap">${w}</span>`).join(' ')}</h2><p>${who.d}</p></div><div class="mini" role="img" aria-label="${lit} of 6 lights on">${IDS.map(i => ch(i, sm(r.trust[i]))).join('')}</div></section>
 ${ch0 ? `<p class="versus">${r.score > ch0.score ? `You beat the ${ch0.score.toLocaleString('en-US')} you were sent. Send one back.` : `${(ch0.score - r.score).toLocaleString('en-US')} short of the ${ch0.score.toLocaleString('en-US')} you were sent.`}</p>` : ''}
-${r.first ? '<p class="versus">New on the tower: Tuesday, Daily shift and Boss round are now open.</p>' : ''}<section class="rank">${rankCard(r.rank0)}</section>
+${r.first ? '<p class="versus">New on the tower: Tuesday, the daily dilemma and more ways to play.</p>' : ''}<section class="rank">${rankCard(r.rank0)}</section>${out ? '' : strip()}
 ${r.day === 'daily' ? '' : `<section class="learn proj"><h3>${out ? out.t : `Project: ${project().n}`}</h3>${steps()}<p>${out ? out.x : r.sess ? `<b>${STEPS[r.sess.step].t}: ${Math.round(r.sess.q*100)}%.</b> ${r.sess.step === 'fri' ? 'That was the last step. Your week result shows how it all added up.' : r.sess.q >= .75 ? 'That gives the next step a strong start.' : r.sess.q >= .5 ? 'Good enough to build on, with a few gaps.' : 'The gaps here will show up on demo day.'}` : 'No project step was finished today.'}</p>${paper()}${!out && blanks('thu').length + blanks('fri').length && ['mon','tue','wed'].includes(r.day) ? '<p>Blank lines come back as problems on Thursday and Friday. Replay a day to fill one in.</p>' : ''}</section>`}${out ? habitCard() : ''}
 <section class="stats"><div style="display:flex;justify-content:space-between;align-items:end;gap:12px"><div class="big">${r.score.toLocaleString('en-US')}</div><b style="text-align:right">${lit} of 6 lights on</b></div><div class="bars">${SK.map(k => P[k] === null ? '' : `<div class="${P[k] < 62 ? 'low' : ''}"><span>${SKILLS[k]}</span><span>${P[k]}%</span><i style="--w:${P[k]}%"></i></div>`).join('')}</div><p style="margin-top:16px"><b>Try this at work:</b> ${esc(who.h)}</p></section>${r.xp && Object.keys(r.xp).length ? `<section class="learn gains"><h3>Skills you trained</h3>${Object.entries(r.xp).sort((a, b) => b[1] - a[1]).map(([c, n]) => capGain({c, n, from:xpOf(c) - n, to:xpOf(c), up:lvl(xpOf(c)) > lvl(xpOf(c) - n)})).join('')}</section>` : ''}${learn}
 <section class="acts">${r.early ? '<button class="cta" id="rAgain">Try again</button>' : nextDay ? `<button class="cta" id="rNext">On to ${DAYS[nextDay].n}</button>` : r.day === 'week' ? `<button class="cta" id="rOn">Start week ${save.wk + 2}</button>` : r.day !== 'daily' && full ? '<button class="cta" id="rWeek">See your whole week</button>' : '<button class="cta" id="rBoss">Face the boss round</button>'} <button class="alt" id="rShare">Challenge a friend</button><button class="alt" id="rSkills">See all 18 skills</button><button class="quiet" style="color:var(--ink)" id="rHome">Back to the tower</button></section></div>`;
@@ -540,20 +541,19 @@ async function drawCard(r) {
   return new Promise(res => c.toBlob(res, 'image/png'));
 }
 let blob = null, dl = null;
-async function share(r) {
-  $('share').hidden = false; $('shImg').removeAttribute('src'); $('shCopy').textContent = 'Copy challenge'; $('shNote').textContent = r.day === 'daily' ? 'Paste it anywhere. The link opens this exact shift, with your score to beat.' : 'Paste it anywhere. The link opens the game with your score to beat.'; $('shCopy').focus();
-  $('shCopy').onclick = async () => { const t = shareText(r); try { await navigator.clipboard.writeText(t); $('shCopy').textContent = 'Copied'; } catch (e) { const a = document.createElement('textarea'); a.value = t; $('share').append(a); a.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (x) {} a.remove(); $('shCopy').textContent = ok ? 'Copied' : 'Copy challenge'; if (!ok) $('shNote').textContent = t; } };
-  try { blob = await drawCard(r); $('shImg').src = URL.createObjectURL(blob); } catch (e) { $('shImg').hidden = true; }
-  if (ON_WEB) { // on the website the browser's own share menu and downloads are available
-    $('shSend').hidden = !navigator.share; $('shSend').onclick = () => navigator.share({text:shareText(r)}).catch(() => {});
-    if (blob) { $('shSave').hidden = false; $('shSave').onclick = () => { const a = document.createElement('a'); a.href = $('shImg').src; a.download = 'on-it-result.png'; a.click(); }; }
-    return;
-  }
-  dl = dl || await window.claude?.use?.('downloads').catch(() => null); if (dl && blob) { $('shSave').hidden = false; $('shSave').onclick = () => dl.save({filename:'on-it-result.png', data:blob}).catch(() => {}); }
+const share = r => openShare({text:() => shareText(r), label:'Copy challenge', note:r.day === 'daily' ? 'Paste it anywhere. The link opens this exact shift, with your score to beat.' : 'Paste it anywhere. The link opens the game with your score to beat.', file:'on-it-result.png', alt:'Your result card', draw:() => drawCard(r)});
+async function openShare({text, label, note, file, alt, draw}) {
+  let told1 = false; const did = () => { if (!told1) { told1 = true; Net.hit('share'); } };
+  $('share').hidden = false; $('shImg').hidden = false; $('shImg').removeAttribute('src'); $('shImg').alt = alt; $('shSave').hidden = $('shSend').hidden = true; $('shCopy').textContent = label; $('shNote').textContent = note; $('shCopy').focus();
+  $('shCopy').onclick = () => { did(); copyText(text(), $('shCopy'), label); };
+  if (ON_WEB && navigator.share) { $('shSend').hidden = false; $('shSend').onclick = () => { did(); navigator.share({text:text()}).catch(() => {}); }; }
+  try { blob = await draw(); $('shImg').src = URL.createObjectURL(blob); } catch (e) { blob = null; $('shImg').hidden = true; } if (!blob) return;
+  if (ON_WEB) { $('shSave').hidden = false; $('shSave').onclick = () => { did(); const a = document.createElement('a'); a.href = $('shImg').src; a.download = file; a.click(); }; return; }
+  dl = dl || await window.claude?.use?.('downloads').catch(() => null); if (dl) { $('shSave').hidden = false; $('shSave').onclick = () => dl.save({filename:file, data:blob}).catch(() => {}); }
 }
 $('shX').onclick = () => $('share').hidden = true;
 $('homeShare').hidden = !ON_WEB;
-$('homeShare').onclick = async () => { const t = `Can you keep the lights on? On it is a free browser game about being a product manager.\n${SHARE_URL}`; if (navigator.share) { navigator.share({text:t}).catch(() => {}); return; } try { await navigator.clipboard.writeText(t); toast('Link copied. Paste it anywhere.', 'good'); } catch (e) { toast(SHARE_URL, 'good', 6000); } };
+$('homeShare').onclick = async () => { Net.hit('share'); const t = `Can you keep the lights on? On it is a free browser game about being a product manager.\n${SHARE_URL}`; if (navigator.share) { navigator.share({text:t}).catch(() => {}); return; } try { await navigator.clipboard.writeText(t); toast('Link copied. Paste it anywhere.', 'good'); } catch (e) { toast(SHARE_URL, 'good', 6000); } };
 
 /* ---------- boss round ---------- */
 let bossI = 0, sample = null, sending = false;
@@ -585,8 +585,120 @@ $('bSend').onclick = async () => {
   $('bOut').firstChild.scrollIntoView({behavior:calm ? 'auto' : 'smooth', block:'start'});
 };
 
+/* ---------- the online part: votes, team weeks and anonymous counts. Without config.js the game simply runs without it ---------- */
+const Net = (() => {
+  const on = ON_WEB && !!DB.url, quiet = navigator.doNotTrack === '1' || navigator.globalPrivacyControl === true;
+  const kept = (() => { try { localStorage.setItem('onit.t', '1'); localStorage.removeItem('onit.t'); return true; } catch (e) { return false; } })();
+  // answers undefined when it could not be reached
+  async function call(fn, args = {}) {
+    if (!on) return; const ab = new AbortController(), tm = setTimeout(() => ab.abort(), 9000);
+    try { const r = await fetch(`${DB.url}/rest/v1/rpc/onit_${fn}`, {method:'POST', headers:{'content-type':'application/json', apikey:DB.key}, body:JSON.stringify(args), signal:ab.signal}); if (!r.ok) return; const t = await r.text(); return t ? JSON.parse(t) : null; } catch (e) { return; } finally { clearTimeout(tm); }
+  }
+  const hit = e => { if (on && kept && !quiet) call('hit', {e}); };
+  const once = (e, k = e) => { if (save.hits[k]) return; save.hits[k] = 1; keep(); hit(e); };
+  // a random number for this browser, so that one player gets one vote
+  const me = () => { if (!save.id) { const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128; const h = [...b].map(x => x.toString(16).padStart(2, '0')).join(''); save.id = `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`; keep(); } return save.id; };
+  function visit() {
+    if (!on) return; const t = dayKey(), at = k => Date.UTC(+k.slice(0,4), +k.slice(4,6) - 1, +k.slice(6)); if (!save.first) { save.first = t; keep(); if (fresh()) once('new'); }
+    if (save.hits.open !== t) { save.hits.open = t; keep(); hit('open'); } const age = (at(t) - at(save.first))/864e5; if (age >= 1) once('returned'); if (age >= 7) once('week_later');
+  }
+  return {on, call, hit, once, me, visit};
+})();
+
+/* ---------- weekdays and the streak: Monday to Friday, with one free miss a week ---------- */
+const DAY1 = Date.UTC(2026, 11, 28); // a Monday, and dilemma 1
+const wday = (d = new Date()) => { const n = Math.max(0, Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - DAY1)/864e5)); return Math.floor(n/7)*5 + Math.min(n % 7, 4) + 1; }; // a weekend counts as its Friday
+const dateOf = n => new Date(DAY1 + (Math.floor((n - 1)/5)*7 + (n - 1) % 5)*864e5).toLocaleDateString('en-GB', {weekday:'long', day:'numeric', month:'long', timeZone:'UTC'});
+function run() { const now = wday(), days = new Set(save.days), free = {}; let c = 0; for (let i = now; i > 0; i--) { if (days.has(i)) c++; else if (i !== now) { const w = Math.floor((i - 1)/5); if (free[w]) break; free[w] = 1; } } return c; }
+const played = () => { const n = wday(); if (!save.days.includes(n)) { save.days = [...save.days.slice(-199), n]; keep(); } };
+const MILE = {5:'A whole working week.', 10:'Ten working days. This is a habit now.', 20:'A working month.', 40:'Forty days. You have seen every dilemma.', 60:'Sixty days. Your team has noticed.'};
+function strip() { const n = wday(), from = Math.floor((n - 1)/5)*5 + 1, first = Math.min(...save.days), c = run(), on = save.days.includes(n); let free = false;
+  const dots = ['M','T','W','T','F'].map((l, i) => { const k = from + i, s = save.days.includes(k) ? 'on' : k === n ? 'now' : k > n || k < first || free ? '' : (free = true, 'free'); return `<i class="${s}">${s === 'free' ? 'free' : l}</i>`; }).join('');
+  return `<section class="run"><div><b>${c ? `${c}-day streak` : 'Start a streak'}</b><span>${on && MILE[c] ? MILE[c] : on ? 'This counts real weekdays. One miss a week is free.' : 'Today is still open.'}</span></div><div class="wk5" role="img" aria-label="${save.days.filter(d => d >= from && d <= n).length} of 5 days played this week">${dots}</div></section>`; }
+
+/* ---------- the daily dilemma ---------- */
+const BACK = '<svg viewBox="0 0 20 20"><path d="M12.5 2 4.5 10l8 8 2.3-2.3L9.100 10l5.700-5.700z"/></svg>';
+const dilOf = n => DILEMMAS[(n - 1) % DILEMMAS.length];
+let dilN = 1, tally;
+function dilemma(n) { const t = wday(); dilN = n >= 1 && n <= t + 1 ? n : t; tally = undefined; show('dil'); paintDil(); $('dil').scrollTop = 0; if (save.votes[dilN] !== undefined) sendVote(); }
+async function sendVote() { const n = dilN, r = await Net.call('vote', {d:dilOf(n).id, p:Net.me(), c:save.votes[n]}); if (n !== dilN || screen !== 'dil') return; tally = Array.isArray(r) ? r : null; paintDil(); }
+function verdict(v) { // what the room thinks, in words; never a made-up number
+  if (!Net.on) return ['', '']; if (tally === undefined) return ['Counting votes', '']; if (tally === null) return ["Votes didn't load", 'Your answer is saved on this device. Come back later to see the votes.'];
+  const all = tally.reduce((a, b) => a + b, 0), mine = tally[v], pc = Math.round(100*mine/all);
+  if (all <= 1) return ["You're the first to answer", 'Send it to another PM and see if they agree.'];
+  const o = all - 1, m = mine - 1; if (all < 5) return [o === 1 ? `The other PM who answered ${m ? 'agrees' : 'disagrees'} with you` : m === o ? `All ${o} other PMs agree with you` : `${m || 'None'} of the ${o} other PMs agree${m === 1 ? 's' : ''} with you`, ''];
+  return [pc >= 60 ? `${pc}% of PMs agree with you` : pc >= 40 ? `The room is split. ${pc}% agree with you` : `Only ${pc}% of PMs agree with you`, `${all.toLocaleString('en-US')} PMs have answered.`];
+}
+function paintDil() {
+  const d = dilOf(dilN), v = save.votes[dilN], done = v !== undefined, p = PEOPLE[d.w], all = tally ? tally.reduce((a, b) => a + b, 0) : 0, [vt, vs] = done ? verdict(v) : [], f = fresh();
+  $('dil').innerHTML = `<div class="bwrap"><header><button class="ib" id="dX" aria-label="Back to the tower">${BACK}</button><p><b>Daily dilemma ${dilN}</b>${dateOf(dilN)}</p></header><h2 class="dq">${esc(d.t)}</h2>
+${done ? '' : `<div class="scene"><div class="who">${ch(d.w, 'wait')}</div><p>${esc(d.s)}</p></div><div class="theirs"><small>${p.n}, ${p.r}</small>${esc(d.m)}</div><div class="opts">${d.o.map((o, i) => `<button class="opt" data-i="${i}">${esc(o[0])}</button>`).join('')}</div><p class="src">There is no right answer. ${Net.on ? 'Votes are anonymous.' : 'Pick what you would really do.'}</p>`}
+${done ? `${vt ? `<p class="versus" aria-live="polite">${vt}${vs ? `<small>${vs}</small>` : ''}</p>` : ''}<div class="votes">${d.o.map((o, i) => `<div class="${i === v ? 'you' : ''}"><p><b>${esc(o[0])}</b>${all ? `<em>${all < 5 ? tally[i] : Math.round(100*tally[i]/all) + '%'}</em>` : ''}</p>${all ? `<u style="--w:${100*tally[i]/all}%"></u>` : ''}${i === v ? '<small>Your answer</small>' : ''}<span><b>For:</b> ${esc(o[1])}</span><span><b>Cost:</b> ${esc(o[2])}</span></div>`).join('')}</div>
+<section class="learn"><h3>Whichever you pick</h3><p>${esc(d.h)}</p></section>${strip()}${!ON_WEB && DB.url ? `<a class="alt lk" href="${SHARE_URL}#dilemma-${dilN}" target="_blank" rel="noopener">See how other PMs voted</a>` : ''}
+<button class="cta" id="dShare">Ask another PM</button><button class="alt" id="dGo">${f ? 'Play the full game, from Monday' : 'Back to the tower'}</button>` : ''}</div>`;
+  $('dX').onclick = home; if (done) { $('dShare').onclick = () => shareDil(); $('dGo').onclick = () => { Snd.start(); f ? told(() => intro('mon')) : home(); }; return; }
+  $('dil').querySelectorAll('.opt').forEach(b => b.onclick = () => { save.votes[dilN] = +b.dataset.i; played(); keep(); Snd.start(); Snd.fx('slam'); Snd.fx('good', 3); gain(d.cap, 10); tally = undefined; paintDil(); $('dil').scrollTop = 0; burst(stage.clientWidth/2, stage.clientHeight*.3, run() in MILE ? 110 : 40, PARTY); if (Net.on) sendVote(); });
+}
+const dilText = () => { const d = dilOf(dilN), v = save.votes[dilN], all = tally ? tally.reduce((a, b) => a + b, 0) : 0; return `${d.t}\n\nI said: "${d.o[v][0].replace(/"/g, '')}".${all >= 5 ? ` ${Math.round(100*tally[v]/all)}% of PMs agree.` : ''}\nWhat would you do? ${SHARE_URL}#dilemma-${dilN}`; };
+const shareDil = () => openShare({text:dilText, label:'Copy the question', note:'The link opens this same dilemma. No sign-up, one minute.', file:'on-it-dilemma.png', alt:dilOf(dilN).t, draw:() => drawDil(dilOf(dilN))});
+
+/* ---------- pictures for the dilemma and the habits ---------- */
+async function poster() {
+  const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 1080; await document.fonts?.ready;
+  const sign = (s, w = 900) => x.font = `${w} ${s}px "Big Shoulders Display","Arial Narrow",Impact,sans-serif`, body = (s, w = 700) => x.font = `${w} ${s}px Figtree,system-ui,sans-serif`;
+  const wrap = (t, w) => { const out = ['']; for (const q of t.split(' ')) { const k = out.length - 1, z = out[k] ? out[k] + ' ' + q : q; if (x.measureText(z).width > w && out[k]) out.push(q); else out[k] = z; } return out; };
+  const pic = (svg, a, b, w, h) => new Promise(res => { const im = new Image(); im.onload = () => { x.drawImage(im, a, b, w, h); res(); }; im.onerror = res; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+  x.fillStyle = '#ffc629'; x.fillRect(0, 0, 1080, 1080); x.textBaseline = 'alphabetic'; return {c, x, sign, body, wrap, pic, done:() => new Promise(res => c.toBlob(res, 'image/png'))};
+}
+async function drawDil(d) {
+  const {x, sign, body, wrap, pic, done} = await poster(), p = PEOPLE[d.w];
+  x.fillStyle = '#0d1546'; body(34, 800); x.fillText('On it: daily dilemma', 64, 92);
+  let s = 136, L; do { sign(s); L = wrap(d.t, 950); s -= 6; } while (L.length*s*.98 > 400 && s > 70); let y = 110 + s*.95; for (const l of L) { x.fillText(l, 62, y); y += s*1.02; }
+  x.fillStyle = '#2340e6'; x.fillRect(0, 600, 1080, 480); x.fillStyle = '#fff'; x.fillRect(0, 588, 1080, 14);
+  x.fillRect(620, 644, 400, 330); await pic(ch(d.w, 'wait', {solo:1, size:'width="760" height="620"'}), 630, 654, 380, 310); x.fillStyle = '#fff'; x.fillRect(606, 966, 428, 16); x.fillRect(630, 906, 210, 60); x.fillStyle = '#0d1546'; body(28, 800); x.fillText(`${p.n}, ${p.r}`.length > 14 ? p.n : `${p.n}, ${p.r}`, 646, 946);
+  y = 656; for (const o of d.o) { body(30, 700); const T = wrap(o[0], 440), h = 32 + T.length*37; x.fillStyle = '#fff'; x.beginPath(); x.roundRect(64, y, 500, h, 18); x.fill(); x.fillStyle = '#0d1546'; T.forEach((l, i) => x.fillText(l, 88, y + 48 + i*37)); y += h + 14; }
+  x.fillStyle = '#ff4a32'; x.beginPath(); x.roundRect(64, 994, 500, 62, 16); x.fill(); x.fillStyle = '#fff'; body(34, 800); x.fillText('What would you do?', 88, 1037); return done();
+}
+async function drawHabits() {
+  const {x, sign, body, pic, done} = await poster(), T = save.tried;
+  x.fillStyle = '#0d1546'; body(34, 800); x.fillText('On it: habits for product managers', 64, 92); sign(270); x.fillText(String(T.length), 58, 352); const w = x.measureText(String(T.length)).width; sign(104); x.fillText(T.length === 1 ? 'habit tried' : 'habits tried', 84 + w, 236); x.fillText('at work', 84 + w, 340);
+  x.fillStyle = '#fff'; x.beginPath(); x.roundRect(56, 410, 968, 606, 36); x.fill(); const step = Math.min(92, 540/T.length); T.forEach((h, i) => { const y = 470 + i*step; x.fillStyle = '#2340e6'; x.beginPath(); x.roundRect(96, y - 32, 44, 44, 10); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 7; x.beginPath(); x.moveTo(107, y - 9); x.lineTo(116, y); x.lineTo(131, y - 19); x.stroke(); x.fillStyle = '#0d1546'; body(38, 800); x.fillText(HABITS[h].n, 164, y + 4); });
+  await pic(pickle('joy').replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="570" ').replace('>', '><style>.e-ok,.e-bad{display:none}</style>'), 770, 730, 240, 285); return done();
+}
+const habitText = () => `${save.tried.length} project habit${save.tried.length === 1 ? '' : 's'} I've tried at work:\n${save.tried.map(h => '✅ ' + HABITS[h].n).join('\n')}\n\nPick one for your week: ${SHARE_URL}`;
+const shareHabits = () => openShare({text:habitText, label:'Copy the list', note:'Only habits you said you tried at work are on it.', file:'on-it-habits.png', alt:`${save.tried.length} habits tried at work`, draw:drawHabits});
+
+/* ---------- team weeks ---------- */
+const teamLink = () => `${SHARE_URL}#team-${save.team}`;
+function weekScores() { const S = {}; for (const d of WEEK) if (save.week[d]) for (const k of SK) if (save.week[d].S[k]) { S[k] = S[k] || [0,0]; S[k][0] += save.week[d].S[k][0]; S[k][1] += save.week[d].S[k][1]; } return Object.fromEntries(Object.entries(S).filter(([, v]) => v[1]).map(([k, v]) => [k, clamp(Math.round(100*v[0]/v[1]), 0, 100)])); }
+const syncTeam = () => save.team && Object.keys(save.week).length ? Net.call('team_put', {t:save.team, p:Net.me(), l:Object.fromEntries(Object.entries(save.plan).filter(([h]) => HABITS[h])), s:weekScores()}) : null;
+const more = (t, h) => { show('more'); $('more').innerHTML = `<div class="bwrap"><header><button class="ib" id="mX" aria-label="Back to the tower">${BACK}</button><h2>${t}</h2></header>${h}</div>`; $('more').scrollTop = 0; $('mX').onclick = home; };
+const SHARED = '<section class="learn"><h3>What the team sees</h3><p>After each day, the game adds your project page and your five skill scores to the team total. It never sends a name.</p><p>Results only appear once three people have played. In a very small team, people may still guess.</p></section>';
+async function teamPage(code) {
+  if (!ON_WEB) { more('Team week', `<p class="intro2">Play the same week as your team, then see which habits you miss most.</p><section class="learn"><h3>It runs on the website</h3><p>Team weeks need a link that anyone can open, so they live on the public site. Your progress there is separate from this one.</p></section><a class="cta lk" href="${SHARE_URL}#team" target="_blank" rel="noopener">Open the website</a>`); return; }
+  if (code && code !== save.team) { more('Join the team', `<p class="intro2">You're invited to team <b>${code}</b>. Play five minutes a day this week, and see which habits the team misses most.</p>${SHARED}${save.team ? `<p class="src">You will leave team ${save.team}.</p>` : ''}<button class="cta" id="tJoin">Join and play</button><button class="quiet" id="tNo">Not now</button>`);
+    $('tNo').onclick = home; $('tJoin').onclick = async () => { const b = $('tJoin'); b.disabled = true; b.textContent = 'Joining'; const r = await Net.call('team_join', {t:code, p:Net.me()}); if (screen !== 'more') return; if (r !== true) { b.disabled = false; b.textContent = r === false ? "This team link doesn't work. Ask for a new one" : "Couldn't connect. Try again"; return; } if (save.team) Net.call('team_leave', {t:save.team, p:Net.me()}); save.team = code; keep(); syncTeam(); Snd.start(); Snd.fx('end'); home(); toast(`You joined ${code}. Play a day to add to the team's results.`, 'good', 3200); }; return; }
+  if (!save.team) { more('Team week', `<p class="intro2">Play the same week as your team, then see which habits you miss most.</p>${SHARED}<button class="cta" id="tNew">Start a team</button>`);
+    $('tNew').onclick = async () => { const b = $('tNew'); b.disabled = true; b.textContent = 'Setting it up'; const r = await Net.call('team_new', {p:Net.me()}); if (typeof r !== 'string') { if (screen === 'more') { b.disabled = false; b.textContent = "Couldn't connect. Try again"; } return; } save.team = r; keep(); await syncTeam(); if (screen === 'more') teamPage(); }; return; }
+  const head = `<section class="panel"><p>Your team is <b>${save.team}</b>. Anyone with this link can join.</p><p class="url">${teamLink().replace('https://', '')}</p><button class="cta" id="tShare">Invite your team</button></section>`;
+  more('Team week', head + '<p class="src">Loading the results</p>'); $('tShare').onclick = invite; await syncTeam(); const r = await Net.call('team_get', {t:save.team}); if (screen !== 'more') return;
+  const L = Object.entries(r?.lines || {}).filter(([h]) => HABITS[h]).sort((a, b) => a[1] - b[1]), S = r?.skills || {}, bar = (n, v) => `<div class="${v < 62 ? 'low' : ''}"><span>${n}</span><span>${v}%</span><i style="--w:${v}%"></i></div>`, top = L[0]?.[0];
+  more('Team week', head + (!r ? `<p class="versus">${r === null ? 'This team no longer exists. Leave it and start a new one.' : "The results didn't load. Try again in a minute."}</p>` : `<p class="versus">${r.joined} ${r.joined === 1 ? 'person has' : 'people have'} joined, and ${r.played} ${r.played === 1 ? 'has' : 'have'} played.${r.played < 3 ? '<small>Results appear once three people have played.</small>' : ''}</p>${L.length ? `${L[0][1] < 100 ? `<section class="learn"><h3>Talk about this first</h3><p><b>${HABITS[top].n}.</b> ${L[0][1]}% of you settled it early. ${HABITS[top].d}</p>${ticks(top)}<button class="alt hc" id="tCopy">Copy the checklist</button></section>` : ''}<section class="panel"><h3>Settled early</h3><div class="bars">${L.map(([h, v]) => bar(HABITS[h].n, v)).join('')}</div></section>` : ''}${Object.keys(S).length ? `<section class="panel"><h3>Team skills</h3><div class="bars">${SK.filter(k => S[k] !== undefined).map(k => bar(SKILLS[k], S[k])).join('')}</div></section>` : ''}`) + '<button class="quiet" id="tLeave">Leave this team</button>');
+  $('tShare').onclick = invite; if ($('tCopy')) $('tCopy').onclick = () => copyText(checklistText(top), $('tCopy'), 'Copy the checklist');
+  let sure = false; $('tLeave').onclick = async () => { if (!sure) { sure = true; $('tLeave').textContent = 'Tap again to leave. Your results are removed'; return; } const t = save.team; save.team = null; keep(); await Net.call('team_leave', {t, p:Net.me()}); home(); toast('You left the team.', 'good'); };
+}
+const inviteText = () => `Our team is playing On it this week. Five minutes a day, and nobody sees your name.\nJoin here: ${teamLink()}`;
+async function invite() { Net.hit('share'); if (navigator.share) { navigator.share({text:inviteText()}).catch(() => {}); return; } copyText(inviteText(), $('tShare'), 'Invite your team'); }
+
+/* ---------- the numbers page, at #numbers: totals only ---------- */
+const COUNTED = [['new','New players'],['link_open','Arrived from a shared link'],['first_done','Finished their first day'],['returned','Came back on another day'],['week_later','Still playing a week later'],['share','Times someone shared'],['dilemma','Dilemmas answered'],['day_done','Days finished'],['week_done','Weeks finished'],['habit_tried','Habits tried at work'],['team_new','Teams started'],['team_join','People who joined a team'],['open','Daily visits']];
+async function numbers() {
+  more('The numbers', '<p class="src">Loading</p>'); const r = await Net.call('numbers'); if (screen !== 'more') return; const n = (k, i) => r?.[k]?.[i] || 0, pc = k => n('new', 2) ? Math.round(100*n(k, 2)/n('new', 2)) + '%' : 'none yet';
+  more('The numbers', !r ? `<p class="versus">${Net.on ? "The numbers didn't load. Try again in a minute." : 'The numbers live on the public website.'}</p>` : `<p class="intro2">Anonymous totals from the website. Nobody's name, address or answers are here.</p><section class="stats"><div class="bars">${[['first_done','New players who finish a day'],['returned','New players who come back'],['week_later','Still playing after a week']].map(([k, t]) => `<div><span>${t}</span><span>${pc(k)}</span><i style="--w:${n('new', 2) ? Math.min(100, 100*n(k, 2)/n('new', 2)) : 0}%"></i></div>`).join('')}</div></section><section class="panel"><table class="nums"><tr><th></th><th>7 days</th><th>30 days</th><th>All</th></tr>${COUNTED.map(([k, t]) => `<tr><td>${t}</td>${[0,1,2].map(i => `<td>${n(k, i).toLocaleString('en-US')}</td>`).join('')}</tr>`).join('')}</table></section>`);
+}
+
 /* ---------- screens ---------- */
-function show(s) { screen = s; $('sess').hidden = true; stage.dataset.screen = s === 'play' ? 'play' : 'home'; for (const i of ['result','boss','skills','story']) $(i).hidden = s !== i; $('intro').hidden = $('pause').hidden = $('share').hidden = true; if (s !== 'play') { $('toast').className = ''; Snd.music(0); } }
+function show(s) { screen = s; $('sess').hidden = true; stage.dataset.screen = s === 'play' ? 'play' : 'home'; for (const i of ['result','boss','skills','story','dil','more']) $(i).hidden = s !== i; $('intro').hidden = $('pause').hidden = $('share').hidden = true; if (s !== 'play') { $('toast').className = ''; Snd.music(0); } }
 function closeAll() { $('sess').hidden = true; $('sess').innerHTML = ''; $('sheet').hidden = $('cast').hidden = $('veil').hidden = true; $('sheet').innerHTML = $('cast').innerHTML = ''; if (G) for (const p of G.parcels) p.el.remove(); }
 let sel = 'mon', unlocked = false;
 // a new player has not finished any day yet
@@ -595,11 +707,12 @@ const open = d => d === 'mon' || save.week[WEEK[WEEK.indexOf(d) - 1]] || save.we
 function nextWeek() { save.past.push({n:project().n, t:outcome().t}); save.wk++; save.week = {}; save.proj = {}; save.plan = {}; pickH = null; save.paid = false; keep(); home(); intro('mon'); }
 function home() {
   closeAll(); document.querySelectorAll('.parcel,.pts').forEach(e => e.remove()); G = null; show('home'); sky(0); sel = WEEK.find(d => !save.week[d]) || 'next'; $('weekT').textContent = `Week ${save.wk + 1}: ${project().n}`; lift(); demoT = 0; for (const id of IDS) { unbubble(id); idleLabel(id); pips(id, STAKE[id]); W[id].el.classList.remove('target','over'); W[id].el.tabIndex = -1; }
-  const f = fresh(); stage.dataset.fresh = f ? '1' : ''; $('tag').hidden = !f && totalXp() > 0; $('rankB').hidden = f || !totalXp();
-  if (unlocked && !f) { unlocked = false; const t = document.querySelector('#home>.two'); t.classList.remove('new'); void t.offsetWidth; t.classList.add('new'); setTimeout(() => screen === 'home' && toast('New: Daily shift and Boss round are open.', 'good', 2600), 300); } $('rankB').innerHTML = rankCard(); face('ok');
+  const f = fresh(); stage.dataset.fresh = f ? '1' : ''; paintHook(); $('tag').hidden = !f && totalXp() > 0; $('rankB').hidden = f || !totalXp();
+  if (unlocked && !f) { unlocked = false; const t = document.querySelector('#home>.two'); t.classList.remove('new'); void t.offsetWidth; t.classList.add('new'); setTimeout(() => screen === 'home' && toast('New: a dilemma every weekday, and more ways to play.', 'good', 2600), 300); } $('rankB').innerHTML = rankCard(); $('rankB').querySelector('span').textContent = $('rankB').querySelector('span').textContent.replace(/ XP to .*/, ' XP to the next title'); face('ok');
   const H = save.habit, ask = H && H.at !== dayKey() && H.ask !== dayKey() && !(challenge && !challenge.done); $('check').hidden = !ask; if (ask) $('checkT').textContent = `You picked "${HABITS[H.h].n}". Did you try it at work?`;
-  $('dare').hidden = !challenge || challenge.done; if (challenge) $('dareT').textContent = `Someone scored ${challenge.score.toLocaleString('en-US')} ${challenge.day === 'week' ? 'over a whole week' : challenge.day === 'daily' ? 'on a daily shift' : 'on ' + DAYS[challenge.day].n}. Can you beat it?`;
+  $('dare').hidden = !challenge || challenge.done; $('dilB').hidden = f || ask || !$('dare').hidden; if (challenge) $('dareT').textContent = `Someone scored ${challenge.score.toLocaleString('en-US')} ${challenge.day === 'week' ? 'over a whole week' : challenge.day === 'daily' ? 'on a daily shift' : 'on ' + DAYS[challenge.day].n}. Can you beat it?`;
 }
+function paintHook() { const n = wday(), c = run(), v = save.votes[n] !== undefined; $('dilS').textContent = v ? 'Daily dilemma, answered' : "Today's dilemma, one minute"; $('dilT').textContent = dilOf(n).t; $('dilK').hidden = !c; $('dilK').innerHTML = `<b>${c}</b>day streak`; $('teamB').hidden = !DB.url; }
 function lift() { $('lift').innerHTML = WEEK.map(d => `<button data-d="${d}" class="${save.week[d] ? 'done ' : ''}${d === sel ? 'sel' : ''}" ${open(d) ? '' : 'disabled'} aria-label="${DAYS[d].n}${save.week[d] ? ', best ' + save.best[d] : ''}" aria-pressed="${d === sel}">${DAYS[d].s}<small>${STEPS[d].n}</small></button>`).join(''); $('lift').querySelectorAll('button').forEach(b => b.onclick = () => { sel = b.dataset.d; Snd.start(); Snd.fx('tap'); lift(); }); $('startB').innerHTML = (sel === 'next' ? `Start week ${save.wk + 2}` : `${save.week[sel] ? 'Replay' : 'Start'} ${DAYS[sel].n}`) + '<small>The main game, 5 minutes per day</small>'; }
 let introDay = 'mon', introCode;
 function intro(d, code) {
@@ -629,13 +742,15 @@ function page() { const [art, t, x] = STORY[si](), end = si === STORY.length - 1
   const over = () => { save.story = true; keep(); storyDone ? storyDone() : home(); }; $('story').scrollTop = 0; $('stGo').onclick = () => { Snd.fx('tap'); if (end) over(); else { si++; page(); } }; $('stX').onclick = () => { if (si) { si--; page(); } else over(); }; }
 const told = f => save.story ? f() : story(f);
 /* the skills screen */
-function skills(back) { show('skills'); $('skills').innerHTML = `<div class="bwrap"><header><button class="ib" id="skB" aria-label="Back"><svg viewBox="0 0 20 20"><path d="M12.5 2 4.5 10l8 8 2.3-2.3L9.100 10l5.700-5.700z"/></svg></button><h2>Your skills</h2></header><section class="rank tall">${rankCard()}${stairs()}</section>${SK.map(k => `<section class="panel"><h2>${SKILLS[k]}</h2>${Object.keys(CAPS).filter(c => CAPS[c].k === k).map(capFull).join('')}</section>`).join('')}<section class="panel"><h2>Project habits</h2><p>Eight things to settle early, before they turn into problems.</p>${Object.keys(HABITS).map(h => `<details><summary>${HABITS[h].n}${save.tried.includes(h) ? '<em>Tried at work</em>' : ''}</summary><p>${HABITS[h].d}</p>${ticks(h)}<button class="alt hc" data-h="${h}">Copy the checklist</button></details>`).join('')}</section></div>`; $('skills').querySelectorAll('.hc').forEach(b => b.onclick = () => copyText(checklistText(b.dataset.h), b, 'Copy the checklist')); $('skills').scrollTop = 0; $('skB').onclick = () => { Snd.fx('tap'); back ? back() : home(); }; }
+function skills(back) { show('skills'); $('skills').innerHTML = `<div class="bwrap"><header><button class="ib" id="skB" aria-label="Back"><svg viewBox="0 0 20 20"><path d="M12.5 2 4.5 10l8 8 2.3-2.3L9.100 10l5.700-5.700z"/></svg></button><h2>Your skills</h2></header><section class="rank tall">${rankCard()}${stairs()}</section>${SK.map(k => `<section class="panel"><h2>${SKILLS[k]}</h2>${Object.keys(CAPS).filter(c => CAPS[c].k === k).map(capFull).join('')}</section>`).join('')}<section class="panel"><h2>Project habits</h2><p>Eight things to settle early, before they turn into problems.</p>${save.tried.length ? `<button class="cta" id="skH">Share the ${save.tried.length === 1 ? 'one' : save.tried.length} you tried</button>` : ''}${Object.keys(HABITS).map(h => `<details><summary>${HABITS[h].n}${save.tried.includes(h) ? '<em>Tried at work</em>' : ''}</summary><p>${HABITS[h].d}</p>${ticks(h)}<button class="alt hc" data-h="${h}">Copy the checklist</button></details>`).join('')}</section></div>`; $('skills').querySelectorAll('.hc').forEach(b => b.onclick = () => copyText(checklistText(b.dataset.h), b, 'Copy the checklist')); $('skills').scrollTop = 0; if ($('skH')) $('skH').onclick = shareHabits; $('skB').onclick = () => { Snd.fx('tap'); back ? back() : home(); }; }
 $('storyB').onclick = () => { Snd.start(); story(); };
 $('rankB').onclick = () => { Snd.start(); skills(); };
 $('startB').onclick = () => { Snd.start(); sel === 'next' ? nextWeek() : told(() => intro(sel)); };
 $('dailyB').onclick = () => { Snd.start(); told(() => intro('daily')); };
 $('bossB').onclick = () => { Snd.start(); boss(); };
-$('checkY').onclick = () => { const h = save.habit.h; if (!save.tried.includes(h)) save.tried.push(h); delete save.habit; Snd.start(); Snd.fx('end'); gain('project', 40); burst(stage.clientWidth/2, stage.clientHeight*.5, 90, PARTY, 1.2); home(); toast('+40 XP. That counts for more than any score in here.', 'good', 3000); };
+$('dilB').onclick = () => { Snd.start(); Snd.fx('tap'); dilemma(); };
+$('teamB').onclick = () => { Snd.start(); Snd.fx('tap'); teamPage(); };
+$('checkY').onclick = () => { const h = save.habit.h; if (!save.tried.includes(h)) save.tried.push(h); delete save.habit; Snd.start(); Snd.fx('end'); gain('project', 40); burst(stage.clientWidth/2, stage.clientHeight*.5, 90, PARTY, 1.2); Net.hit('habit_tried'); home(); shareHabits(); };
 $('checkN').onclick = () => { save.habit.ask = dayKey(); keep(); Snd.start(); home(); toast("No problem. We'll ask again another day.", 'good', 2200); };
 $('dareB').onclick = () => { Snd.start(); challenge.done = true; told(() => intro(challenge.day === 'week' ? 'mon' : challenge.day, challenge.code)); };
 $('homeSnd').onclick = () => { Snd.toggle(); paintSound(); }; $('pSnd').onclick = () => { Snd.toggle(); paintSound(); };
@@ -648,11 +763,13 @@ function paintPace() { $('pPace').innerHTML = PACES.map(([n, v]) => `<button dat
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); Snd.music(0); } else if (screen === 'play' && G && !G.over) Snd.music(G.day === 'fri' ? 124 : 112); });
 addEventListener('keydown', e => { if (screen !== 'play' || !G) return; if (e.key === 'Escape') { G.mode === 'pause' ? resume() : G.mode === 'sheet' ? closeSheet() : pause(); } if (G.mode === 'sheet' && '123'.includes(e.key)) $('sheet').querySelectorAll('.opt')[+e.key - 1]?.click(); });
 addEventListener('resize', () => { sizeFx(); if (screen === 'home') sky(0); });
-function readHash() { const m = /^#beat-(\d{1,6})-(mon|tue|wed|thu|fri|week|20\d{6})$/.exec(location.hash); if (!m) return; const d = /^\d/.test(m[2]); challenge = {score:+m[1], day:d ? 'daily' : m[2], code:d ? m[2] : undefined}; if (screen === 'home') home(); }
+let linked = false;
+function readHash() { const q = /^#(?:dilemma-(\d{1,4})|team(?:-([a-z]{2,8}-[a-z]{2,8}-\d{3}))?|(numbers))$/.exec(location.hash); if (q && screen !== 'play') { if (!q[3] && (q[1] || q[2]) && !linked) { linked = true; Net.hit('link_open'); } if (q[1]) dilemma(+q[1]); else if (q[3]) numbers(); else if (DB.url) teamPage(q[2]); return; }
+  const m = /^#beat-(\d{1,6})-(mon|tue|wed|thu|fri|week|20\d{6})$/.exec(location.hash); if (!m) return; if (!linked) { linked = true; Net.hit('link_open'); } const d = /^\d/.test(m[2]); challenge = {score:+m[1], day:d ? 'daily' : m[2], code:d ? m[2] : undefined}; if (screen === 'home') home(); }
 addEventListener('hashchange', readHash);
 
-function start(data) { data = data || {}; $('pickle').innerHTML = pickle(); sizeFx(); paintSound(); home(); readHash(); if (data.text) $('bText').value = data.text; if (data.screen === 'boss') boss(data.boss || 0); else if (data.day) intro(data.day, data.code); count(); requestAnimationFrame(frame); }
+function start(data) { data = data || {}; $('pickle').innerHTML = pickle(); sizeFx(); paintSound(); home(); Net.visit(); readHash(); if (data.text) $('bText').value = data.text; if (data.screen === 'boss') boss(data.boss || 0); else if (data.day) intro(data.day, data.code); count(); requestAnimationFrame(frame); }
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({screen, boss:bossI, text:$('bText').value, day:screen === 'play' ? G?.day : null, code:G?.code || undefined}));
 hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
-if (location.protocol === 'file:') window.onit = {get G() { return G; }, begin, results, weekResult, addPromise, spawnParcel, openCast, openSession, nextWeek, project, share, boss, intro, home, story, skills, gain, save};
+if (location.protocol === 'file:') window.onit = {get G() { return G; }, begin, results, weekResult, addPromise, spawnParcel, openCast, openSession, nextWeek, project, share, boss, intro, home, story, skills, gain, save, dilemma, teamPage, numbers, run, wday, strip, shareHabits, shareDil, paintDil, set tally(v) { tally = v; }};
 }

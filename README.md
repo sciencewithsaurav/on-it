@@ -14,10 +14,14 @@ A fast browser game for newer product managers. You look after Pickle, an AI tha
 - **Project work:** each week is one project. Monday is a requirements session, Tuesday grooming, Wednesday backlog readiness, Thursday documentation and Friday the demo.
 - **Project page:** four things to settle early each week, such as who decides and who signs off. Blank lines come back as problems on Thursday and Friday.
 - **A habit to take to work:** each week ends with one habit and a checklist you can copy.
+- **Daily dilemma:** one question a weekday, the same for everyone, with no right answer. Answer it in a minute and see how other PMs voted.
+- **Streak:** Monday to Friday. Weekends are off, and one missed day a week is free.
+- **Team week:** share one link, play the same week, and see which habits the team misses most. No names, and no results until three people have played.
+- **Habits card:** a picture of the habits you have tried at work.
 - **Daily shift:** the same shift for everyone, with a score to beat.
 - **Boss round:** write the message yourself and get it scored.
 
-A first visit shows only the main game. The other days, the daily shift and the boss round open after the first day, and challenge links always work.
+A first visit shows only the main game. Everything else opens after the first day, and shared links always work.
 
 Everything you do trains one of 18 skills across communication, accountability, responsiveness, ownership and delivery.
 
@@ -31,11 +35,20 @@ Open `index.html` in a browser. There is nothing to build or install. Progress i
 |---|---|
 | `index.html` | Page layout and styles |
 | `content.js` | Situations, skills, announcements, career levels and day settings |
+| `dilemmas.js` | The forty daily dilemmas |
 | `habits.js` | The eight project habits and the situations that teach them |
 | `projects.js` | The four weekly projects and their sessions |
+| `config.js` | The address and public key of the online database |
+| `database/setup.sql` | The database: votes, team weeks and anonymous counts |
 | `game.js` | Game logic, characters and sound |
 | `preview.png` | The picture that shows when the link is shared |
 
-To change the wording or add situations, edit `content.js` and `projects.js`.
+To change the wording or add situations, edit `content.js`, `dilemmas.js` and `projects.js`.
+
+## Votes, teams and counts
+
+These use a small [Supabase](https://supabase.com) database. The website can only call the functions in `database/setup.sql`, which return totals and never one person's answers. Each browser gets a random number so that one player gets one vote. Plays, returns and shares are counted as daily totals without names, and browsers that ask not to be tracked are not counted.
+
+To run your own copy, create a Supabase project, run `database/setup.sql` in its SQL editor, and put the project's address and publishable key in `config.js`. With an empty address, the game runs without votes and teams.
 
 On GitHub Pages, the boss round is scored by a built-in checklist. Inside Claude, Claude scores it.

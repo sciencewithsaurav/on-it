@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>On it</title>
-<meta name="claude:search" content="On it is a fast arcade game about product management at an AI startup. The player looks after a cobalt office tower with six colleagues in lit windows, answers their messages, keeps promises before they fall due, hands parachuting problems to the right owner and writes announcements. Each week is a project with a requirements session, backlog grooming, sprint planning, product documentation and a demo, plus a project page whose blank lines come back as problems. A short story introduces Pickle, the AI product being managed. Each situation earns XP in one of eighteen skills, with levels, a career ladder, a personality result and a shareable score card. Similar to a time-management game like a diner rush.">
+<meta name="claude:search" content="On it is a fast arcade game about product management at an AI startup. The player looks after a cobalt office tower with six colleagues in lit windows, answers their messages, keeps promises before they fall due, hands parachuting problems to the right owner and writes announcements. Each week is a project with a requirements session, backlog grooming, sprint planning, product documentation and a demo, plus a project page whose blank lines come back as problems. A daily dilemma with no right answer takes one minute, a Monday to Friday streak forgives one missed day a week, and habits tried at work make a shareable card. A short story introduces Pickle, the AI product being managed. Each situation earns XP in one of eighteen skills, with levels, a career ladder, a personality result and a shareable score card. Similar to a time-management game like a diner rush.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="You look after Pickle, an AI that answers customers. Six colleagues need decisions, dates and answers from you. Free to play in your browser.">
 <meta property="og:type" content="website">
@@ -188,11 +188,12 @@ details{border-top:2px solid var(--mist);padding-top:10px}details>*+*{margin-top
 <div id="check" hidden><p id="checkT"></p><div class="two"><button class="cta" id="checkY">Yes, I did</button><button class="alt" id="checkN">Not yet</button></div></div>
 <div id="dare" hidden><p id="dareT"></p><button class="cta" id="dareB">Take the challenge</button></div>
 <p id="tag">You look after Pickle, an AI that answers customers. Keep your team's trust, and their lights stay on. Four dark windows, and you lose.</p>
+<button id="dilB" hidden><span><small id="dilS"></small><b id="dilT"></b></span><i id="dilK" hidden></i></button>
 <button class="rank" id="rankB" hidden></button>
 <h2 id="weekT"></h2>
 <div id="lift" role="group" aria-label="Choose a day"></div>
 <button class="cta" id="startB">Start Monday</button>
-<div class="two"><button class="alt" id="dailyB">Daily shift<small>New every day</small></button><button class="alt" id="bossB">Boss round<small>Write your own</small></button></div>
+<div class="two"><button class="alt" id="dailyB">Daily shift<small>New every day</small></button><button class="alt" id="bossB">Boss round<small>Write your own</small></button><button class="alt" id="teamB" hidden>Team week<small>Play together</small></button></div>
 </div>
 <div id="desk"><div id="empty">Your desk. Promises you make land here.</div><div id="slots"></div></div>
 </div>
@@ -330,6 +331,27 @@ details{border-top:2px solid var(--mist);padding-top:10px}details>*+*{margin-top
 .src{font-size:14px}
 </style>
 <div class="scr" id="skills" hidden></div>
+<style>
+/* daily dilemma, streak, team week and the numbers */
+#dilB{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;background:var(--yellow);color:var(--ink);border-radius:14px;padding:9px 14px 10px;box-shadow:0 5px 0 #c99000;margin-bottom:3px}#dilB:active{transform:translateY(4px);box-shadow:0 1px 0 #c99000}
+#dilB small{display:block;font-size:14px;font-weight:600}#dilB span b{display:block;font-size:18px;line-height:1.2;font-weight:800;text-wrap:balance}#dilK{font:600 13px/1.1 Figtree,sans-serif;text-align:center}#dilK b{display:block;font:900 32px/.9 var(--sign)}
+#home>.two{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+@media(max-width:759px){[data-screen=home]:not([data-fresh="1"]) #logo{font-size:clamp(84px,min(27vw,16vh),130px)}[data-screen=home]:not([data-fresh="1"]) #roof{padding-top:16px}[data-screen=home] #facade{padding-top:24px}}#rankB span{white-space:nowrap}
+@media(max-height:700px) and (max-width:759px){#home{gap:9px}#dilB:not([hidden])~#rankB{padding-block:5px 6px}#dilB:not([hidden])~#rankB u,#dilB:not([hidden])~.two small{display:none}#dilB:not([hidden])~.two .alt{min-height:44px}#dilB{padding-block:7px 8px}#lift button{height:48px}[data-screen=home]:not([data-fresh="1"]) #logo{font-size:84px}[data-screen=home]:not([data-fresh="1"]) #roof{padding-top:10px}}
+#dil,#more{background:var(--yellow)}#dil header p{font-size:15px;line-height:1.25;font-weight:500}#dil header b{display:block;font-size:17px;font-weight:800}
+#dil .dq{font-size:clamp(38px,11.4vw,56px);line-height:.98;text-wrap:balance;flex:none}#dil .who{position:relative;min-height:138px}#dil .scene{grid-template-columns:124px minmax(0,1fr)}#dil .scene p{font-size:16px;padding:12px 16px 12px 14px}
+#dil .theirs{margin:0;background:#fff;max-width:100%;animation:none;font-size:18px;line-height:1.3}#dil .theirs small{display:block;font-size:14px;font-weight:500;margin-bottom:2px}#dil .opt{background:var(--cobalt);color:#fff;font-size:17px;font-weight:700;box-shadow:0 4px 0 var(--deep)}#dil .opt:active{background:var(--deep)}
+.versus small{display:block;font-size:15px;font-weight:500;margin-top:3px}
+.votes{display:grid;gap:10px}.votes>div{background:#fff;border-radius:18px;padding:13px 16px 14px;display:grid;gap:5px;font-size:15px;line-height:1.35}.votes>.you{box-shadow:inset 0 0 0 4px var(--cobalt)}.votes p{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:17px;line-height:1.25}.votes em{font:900 32px/.8 var(--sign);font-style:normal}
+.votes u{display:block;height:14px;border-radius:7px;background:var(--mist);overflow:hidden;text-decoration:none}.votes u::after{content:"";display:block;height:100%;width:var(--w);border-radius:7px;background:#9aa8f3;animation:grow .7s both}.votes .you u::after{background:var(--cobalt)}.votes small{font-size:14px;font-weight:800;color:var(--cobalt)}.votes span b{font-weight:800}
+.run{background:var(--ink);color:#fff;border-radius:18px;padding:14px 16px;display:grid;gap:11px}.run b{display:block;font:900 32px/1 var(--sign)}.run span{font-size:15px;font-weight:500}.wk5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}.wk5 i{height:36px;border-radius:10px;background:#29346f;color:#aab4ee;display:grid;place-items:center;font:800 15px/1 Figtree,sans-serif}.wk5 .on{background:var(--yellow);color:var(--ink)}.wk5 .now{background:none;box-shadow:inset 0 0 0 3px var(--yellow);color:#fff}.wk5 .free{font-size:13px;color:#fff;background:none;box-shadow:inset 0 0 0 2px #56609a}
+.lk{display:grid;place-items:center;text-align:center;text-decoration:none}.lk.alt{color:var(--cobalt)}
+.intro2{font-size:18px;line-height:1.4;text-wrap:pretty}#more .panel h3{font:900 28px/1 var(--sign)}#more .cta:disabled{opacity:.75}#more .bars{margin-top:4px}.url{font-size:15px;font-weight:700;color:var(--cobalt);overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.nums{width:100%;border-collapse:collapse;font-size:15px}.nums th{font-size:14px;text-align:right;font-weight:600;padding-bottom:6px}.nums td{border-top:2px solid var(--mist);padding:9px 0;font-variant-numeric:tabular-nums;text-align:right;font-weight:700}.nums :is(th,td){padding-left:14px;white-space:nowrap}.nums td:first-child{white-space:normal;padding-left:0;text-align:left;font-weight:500;padding-right:8px}
+@media(min-width:760px){.rwrap .run{grid-column:1/-1;grid-template-columns:minmax(0,1fr) 300px;align-items:center}}
+</style>
+<div class="scr" id="dil" hidden></div>
+<div class="scr" id="more" hidden></div>
 <div class="scr" id="boss" hidden><div class="bwrap">
 <header><button class="ib" id="bBack" aria-label="Back to the tower"><svg viewBox="0 0 20 20"><path d="M12.5 2 4.5 10l8 8 2.3-2.3L9.100 10l5.700-5.700z"/></svg></button><h2>Boss round</h2></header>
 <p style="font-size:17px">No options this time. Write the message yourself, in 60 words or fewer.</p>
@@ -344,7 +366,9 @@ details{border-top:2px solid var(--mist);padding-top:10px}details>*+*{margin-top
 <canvas id="fx" aria-hidden="true"></canvas>
 </div>
 
+<script src="config.js"></script>
 <script src="content.js"></script>
+<script src="dilemmas.js"></script>
 <script src="habits.js"></script>
 <script src="projects.js"></script>
 <script src="game.js"></script>
