@@ -18,7 +18,7 @@ create table if not exists onit.members (
 
 create table if not exists onit.types (player uuid primary key, type text not null);
 -- board: 'd20261229' is the daily shift of that date, 'b20261228' the boss round of the week that starts on that Monday.
--- name: the number of a made-up name (the list is in game.js), so nobody can type one. tie: words used; fewer is better.
+-- name: the number of a made-up name (the list is in game.js), so nobody can type one. tie: words used; fewer is better, down to 20.
 create table if not exists onit.scores (
   board text not null, player uuid not null, name smallint not null check (name between 0 and 1599),
   pts integer not null, tie smallint not null default 0, at timestamptz not null default now(), primary key (board, player));
@@ -70,7 +70,7 @@ end $$;
 -- the top 8, your own place with one neighbour on each side, how many played, and the last winner
 -- a row is [place, name, points, words, is it you, position in the list]
 create or replace function onit.board(b text, p uuid) returns json language sql stable set search_path = '' as $$
-  with r as (select player, name, pts, tie, rank() over (order by pts desc, tie) as place, row_number() over (order by pts desc, tie, at) as seq
+  with r as (select player, name, pts, tie, rank() over (order by pts desc, greatest(tie, 20)) as place, row_number() over (order by pts desc, greatest(tie, 20), at) as seq
       from onit.scores where board = b),
     me as (select seq from r where player = p)
   select json_build_object('n', (select count(*) from r),
@@ -79,7 +79,7 @@ create or replace function onit.board(b text, p uuid) returns json language sql 
       where seq <= 8 or seq between (select seq - 1 from me) and (select seq + 1 from me)), '[]'),
     'last', (select json_build_array(name, pts, tie) from onit.scores
       where board = left(b, 1) || to_char(to_date(substr(b, 2), 'YYYYMMDD') - case left(b, 1) when 'd' then 1 else 7 end, 'YYYYMMDD')
-      order by pts desc, tie, at limit 1)) $$;
+      order by pts desc, greatest(tie, 20), at limit 1)) $$;
 
 create or replace function public.onit_board(b text, p uuid) returns json
 language plpgsql stable security definer set search_path = '' as $$
