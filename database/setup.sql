@@ -18,11 +18,11 @@ create table if not exists onit.members (
 
 create table if not exists onit.types (player uuid primary key, type text not null);
 -- board: 'd20261229' is the daily shift of that date, 'b20261228' the boss round of the week that starts on that Monday.
--- player: a random number from the browser, or the account's id for someone who signed in. tie: words used; fewer is better, down to 20.
+-- player: a random number made by the browser. tie: words used; fewer is better, down to 20.
 create table if not exists onit.scores (
   board text not null, player uuid not null,
   pts integer not null, tie smallint not null default 0, at timestamptz not null default now(), primary key (board, player));
--- the name each player chose. Kept only for people on a leaderboard, and for people who signed in
+-- the name each player chose. Kept only for people on a leaderboard
 create table if not exists onit.players (player uuid primary key, name text not null, at timestamptz not null default now());
 -- words nobody can use as a name, in lower case. inside: also refuse it in the middle of a longer word.
 -- The list is not in this file. Add your own: insert into onit.blocked values ('word', false);
@@ -62,7 +62,7 @@ end $$;
 create or replace function public.onit_hit(e text) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
-  if e in ('new','open','first_done','returned','week_later','day_done','week_done','share','link_open','habit_tried','type_start','type_done','type_play','named','signed') then perform onit.bump(e); end if;
+  if e in ('new','open','first_done','returned','week_later','day_done','week_done','share','link_open','habit_tried','type_start','type_done','type_play','named') then perform onit.bump(e); end if;
 end $$;
 
 -- the latest PM type of each player; answers with [how many share this type, how many have taken the test]
@@ -73,10 +73,6 @@ begin
   insert into onit.types as x (player, type) values (p, t) on conflict (player) do update set type = excluded.type;
   return (select json_build_array(count(*) filter (where type = t), count(*)) from onit.types);
 end $$;
-
--- who is asking: the account if they signed in, or else the browser's random number (which can never stand in for an account)
-create or replace function onit.who(p uuid) returns uuid language sql stable set search_path = '' as $$
-  select case when auth.uid() is not null then auth.uid() when exists (select 1 from auth.users where id = p) then null else p end $$;
 
 -- a tidy name of 2 to 24 characters, or null if it can't be shown: no links, code, invisible characters or blocked words
 create or replace function onit.clean(n text) returns text language plpgsql stable set search_path = '' as $$
@@ -108,82 +104,48 @@ create or replace function public.onit_board(b text, p uuid) returns json
 language plpgsql stable security definer set search_path = '' as $$
 begin
   if b is null or b !~ '^[db]20[0-9]{6}$' then return null; end if;
-  return onit.board(b, onit.who(p));
+  return onit.board(b, p);
 end $$;
 
 -- the first score a player sends for a board is the one that counts; answers with the board
 create or replace function public.onit_score(b text, p uuid, n text, s integer, t integer) returns json
 language plpgsql security definer set search_path = '' as $$
-declare d date; w uuid := onit.who(p);
+declare d date;
 begin
-  if b is null or w is null or s is null or t is null or b !~ '^[db]20[0-9]{6}$'
+  if b is null or p is null or s is null or t is null or b !~ '^[db]20[0-9]{6}$'
     or t not between 0 and 400 or s not between 0 and (case left(b, 1) when 'd' then 12000 else 100 end) then return null; end if;
   d := to_date(substr(b, 2), 'YYYYMMDD');
   -- today or this week, wherever in the world the player is
   if left(b, 1) = 'd' and d not between current_date - 1 and current_date + 1 then return null; end if;
   if left(b, 1) = 'b' and (extract(isodow from d) <> 1 or d not between current_date - 7 and current_date + 1) then return null; end if;
   if (select count(*) from onit.scores where board = b) < 20000 then
-    insert into onit.scores (board, player, pts, tie) values (b, w, s, t) on conflict do nothing;
+    insert into onit.scores (board, player, pts, tie) values (b, p, s, t) on conflict do nothing;
     if found then
-      insert into onit.players as x (player, name) values (w, coalesce(onit.clean(n), 'Player'))
-        on conflict (player) do update set name = excluded.name where auth.uid() is null and excluded.name <> 'Player';
+      insert into onit.players as x (player, name) values (p, coalesce(onit.clean(n), 'Player'))
+        on conflict (player) do update set name = excluded.name where excluded.name <> 'Player';
       perform onit.bump(case left(b, 1) when 'd' then 'score_daily' else 'score_boss' end);
       delete from onit.scores where at < now() - interval '60 days';
-      delete from onit.players x where at < now() - interval '60 days'
-        and not exists (select 1 from onit.scores where player = x.player) and not exists (select 1 from auth.users where id = x.player);
+      delete from onit.players x where not exists (select 1 from onit.scores where player = x.player);
     end if;
   end if;
-  return onit.board(b, w);
+  return onit.board(b, p);
 end $$;
 
--- can this name be used? If it can, it also replaces the name of someone who is on a board or signed in
+-- can this name be used? If it can, it also replaces the name of someone who is on a board
 create or replace function public.onit_board_name(p uuid, n text) returns boolean
 language plpgsql security definer set search_path = '' as $$
-declare c text := onit.clean(n); w uuid := onit.who(p);
+declare c text := onit.clean(n);
 begin
   if c is null then return false; end if;
-  if auth.uid() is not null then
-    insert into onit.players (player, name) values (w, c) on conflict (player) do update set name = excluded.name;
-  else
-    update onit.players set name = c where player = w;
-  end if;
+  update onit.players set name = c where player = p;
   return true;
 end $$;
 
 create or replace function public.onit_board_leave(p uuid) returns void
 language plpgsql security definer set search_path = '' as $$
-declare w uuid := onit.who(p);
 begin
-  delete from onit.scores where player = w;
-  delete from onit.players where player = w and auth.uid() is null;
-end $$;
-
--- after signing in: this browser's scores move to the account, keeping the earlier try where both have one.
--- Answers with the account's display name, which is n the first time
-create or replace function public.onit_link(p uuid, n text) returns text
-language plpgsql security definer set search_path = '' as $$
-declare u uuid := auth.uid(); c text := onit.clean(n);
-begin
-  if u is null then return null; end if;
-  if p is not null and p <> u and not exists (select 1 from auth.users where id = p) then
-    delete from onit.scores a using onit.scores b where a.board = b.board and a.player in (p, u) and b.player in (p, u) and (b.at, b.player) < (a.at, a.player);
-    update onit.scores set player = u where player = p;
-    delete from onit.players where player = p;
-  end if;
-  if c is not null then insert into onit.players (player, name) values (u, c) on conflict do nothing; end if;
-  return (select name from onit.players where player = u);
-end $$;
-
--- removes the account of whoever is signed in, with their name and scores
-create or replace function public.onit_account_delete() returns boolean
-language plpgsql security definer set search_path = '' as $$
-declare u uuid := auth.uid();
-begin
-  if u is null then return false; end if;
-  delete from onit.scores where player = u;
-  delete from onit.players where player = u;
-  delete from auth.users where id = u;
-  return true;
+  delete from onit.scores where player = p;
+  delete from onit.players where player = p;
 end $$;
 
 create or replace function public.onit_team_new(p uuid) returns text
@@ -261,8 +223,4 @@ do $$ declare f text; begin
     execute format('revoke all on function public.%s from public, authenticated', f);
     execute format('grant execute on function public.%s to anon', f);
   end loop;
-  -- the leaderboards also work for people who signed in
-  grant execute on function public.onit_board(text,uuid), public.onit_score(text,uuid,text,integer,integer), public.onit_board_name(uuid,text), public.onit_board_leave(uuid) to authenticated;
-  revoke all on function public.onit_link(uuid,text), public.onit_account_delete() from public, anon;
-  grant execute on function public.onit_link(uuid,text), public.onit_account_delete() to authenticated;
 end $$;

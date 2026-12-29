@@ -642,9 +642,9 @@ const Net = (() => {
   const on = ON_WEB && !!DB.url, quiet = navigator.doNotTrack === '1' || navigator.globalPrivacyControl === true;
   const kept = (() => { try { localStorage.setItem('onit.t', '1'); localStorage.removeItem('onit.t'); return true; } catch (e) { return false; } })();
   // answers undefined when it could not be reached
-  async function call(fn, args = {}, as) { // as: ask as the signed-in account, if there is one
-    if (!on) return; const tok = as && Acc.on ? await Acc.token() : ''; if (as && Acc.on && !tok) return; const ab = new AbortController(), tm = setTimeout(() => ab.abort(), 9000);
-    try { const r = await fetch(`${DB.url}/rest/v1/rpc/onit_${fn}`, {method:'POST', headers:{'content-type':'application/json', apikey:DB.key, ...(tok ? {authorization:`Bearer ${tok}`} : {})}, body:JSON.stringify(args), signal:ab.signal}); if (!r.ok) return; const t = await r.text(); return t ? JSON.parse(t) : null; } catch (e) { return; } finally { clearTimeout(tm); }
+  async function call(fn, args = {}) {
+    if (!on) return; const ab = new AbortController(), tm = setTimeout(() => ab.abort(), 9000);
+    try { const r = await fetch(`${DB.url}/rest/v1/rpc/onit_${fn}`, {method:'POST', headers:{'content-type':'application/json', apikey:DB.key}, body:JSON.stringify(args), signal:ab.signal}); if (!r.ok) return; const t = await r.text(); return t ? JSON.parse(t) : null; } catch (e) { return; } finally { clearTimeout(tm); }
   }
   const hit = e => { if (on && kept && !quiet) call('hit', {e}); };
   // the share of new players who come back only makes sense for players counted as new
@@ -658,75 +658,34 @@ const Net = (() => {
   return {on, kept, call, hit, once, me, visit};
 })();
 
-/* ---------- your name, and signing in. Website only. A provider's button appears once it is switched on in Supabase ---------- */
-const PROVIDERS = [['linkedin_oidc','LinkedIn'],['google','Google'],['facebook','Facebook']];
-const Acc = (() => {
-  const K = 'onit.auth', api = `${DB.url}/auth/v1/`, read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, write = (k, v) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k); } catch (e) {} };
-  let s = Net.on ? read(K) : null, busy = null, list = null; const b64 = a => btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
-  const set = v => { s = v; write(K, v); };
-  async function ask(path, body, tok) { const ab = new AbortController(), tm = setTimeout(() => ab.abort(), 9000); try { const r = await fetch(api + path, {method:body ? 'POST' : 'GET', headers:{apikey:DB.key, 'content-type':'application/json', ...(tok ? {authorization:`Bearer ${tok}`} : {})}, body:body && JSON.stringify(body), signal:ab.signal}), t = await r.text(); return {s:r.status, d:t ? JSON.parse(t) : null}; } catch (e) { return {s:0}; } finally { clearTimeout(tm); } }
-  const take = d => set({at:d.access_token, rt:d.refresh_token, exp:Date.now() + (d.expires_in || 3600)*1000, via:d.user?.app_metadata?.provider || s?.via || '', uid:d.user?.id || s?.uid});
-  // a pass that still works, renewed when it is about to run out. Empty when there is none right now
-  function token() { s = read(K) || s; if (!s) return Promise.resolve(''); if (s.exp - 60000 > Date.now()) return Promise.resolve(s.at);
-    return busy = busy || ask('token?grant_type=refresh_token', {refresh_token:s.rt}).then(r => { busy = null; if (r.s === 200) { take(r.d); return s.at; } if (r.s >= 400 && r.s < 500 && r.s !== 429) { set(null); save.again = 1; keep(); } return ''; }); }
-  // which providers are switched on. Google refuses to open inside other apps, so it is left out there
-  async function providers() { if (!Net.on) return []; if (!list) { const r = await ask('settings'); if (r.s !== 200) return []; const inApp = /LinkedInApp|FBA[NV]|Instagram|; wv\)/.test(navigator.userAgent); list = PROVIDERS.filter(([k]) => r.d?.external?.[k] && !(inApp && k === 'google')); } return list; }
-  async function go(k, you) { const v = b64(crypto.getRandomValues(new Uint8Array(40))), c = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v))); write('onit.pkce', {v, h:you ? '' : location.hash, you, at:Date.now()}); location.assign(`${api}authorize?provider=${k}&redirect_to=${encodeURIComponent(SHARE_URL)}&code_challenge=${c}&code_challenge_method=s256`); }
-  // coming back from the provider. Answers null if this is an ordinary visit, or else {ok, name}
-  async function back() {
-    const p = read('onit.pkce'), q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.slice(1)), code = q.get('code'), bad = q.get('error') || h.get('error'); if (!p || (!code && !bad)) return null;
-    write('onit.pkce', null); history.replaceState(null, '', location.pathname + (p.h || '')); if (bad || Date.now() - p.at > 36e5) return {ok:false, no:bad === 'access_denied', you:p.you};
-    const r = await ask('token?grant_type=pkce', {auth_code:code, code_verifier:p.v}); if (r.s !== 200 || !r.d?.access_token) return {ok:false, you:p.you}; take(r.d); delete save.again; save.asked = 1; Net.hit('signed'); const m = r.d.user?.user_metadata || {}; return {ok:true, you:p.you, name:m.full_name || m.name || m.given_name || ''};
-  }
-  // moves this browser's scores to the account once. Answers with the name the account already uses, if it has one
-  async function link() { if (!s || save.linked === s.uid) return save.name; const n = await Net.call('link', {p:Net.me(), n:save.name || null}, 1); if (n === undefined) return save.name; save.linked = s?.uid; if (n) save.name = n; keep(); Rank.forget(); return n || save.name; }
-  function out() { const t = s?.at; set(null); delete save.linked; delete save.name; keep(); Rank.forget(); history.replaceState(null, '', location.pathname); if (t) ask('logout?scope=local', {}, t); }
-  return {get on() { return !!s; }, get via() { return PROVIDERS.find(p => p[0] === s?.via)?.[1] || 'your account'; }, token, providers, go, back, link, out};
-})();
+/* ---------- your name, which shows on the leaderboards. Website only ---------- */
 // the same rules as onit.clean in the database, which also refuses blocked words
 const NAME_NO = /[<>{}[\]\\/@#$%^&*=|~`":;!?+_\u0000-\u001f\u007f-\u009f\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]|\.(com|net|org|io|xyz|info|shop|ru)(?![a-z])/i;
 const tidy = s => String(s || '').normalize('NFKC').replace(/\s+/g, ' ').trim();
 const nameWrong = n => [...n].length < 2 || !/\p{L}/u.test(n) ? 'Use at least two letters.' : [...n].length > 24 ? 'Keep it to 24 characters.' : NAME_NO.test(n) ? 'Use only letters, numbers and spaces.' : '';
-const shortName = s => { let n = tidy(s).replace(new RegExp(NAME_NO, 'gi'), ''); while ([...n].length > 24 && n.includes(' ')) n = n.slice(0, n.lastIndexOf(' ')); return [...n].slice(0, 24).join(''); };
-/* the card that asks for a name or a sign-in. Answers once there is a name. x: it can be closed */
+/* the card that asks for a name. Answers true once there is a new one. x: it can be closed */
 let helloOff = null;
-function hello({h, p, v = '', go = 'Start', list = [], stay, x, who = 'mira'}) {
+function hello({h, p, v = '', go = 'Start', x, who = 'mira'}) {
   return new Promise(res => {
-    const el = $('hello'), end = r => { el.hidden = true; el.innerHTML = ''; $('tower').inert = false; helloOff = null; res(r); }; helloOff = x ? () => end(false) : null; $('tower').inert = true;
-    const paint = typing => {
-      el.innerHTML = `<div class="hv"></div><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="hT" tabindex="-1"><div class="port">${ch(who, 'joy', {bare:1})}</div><header><div id="hT">${typing ? "What's your name?" : h}</div>${x ? `<button class="ib" id="hX" aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5l2-2 5 5 5-5 2 2-5 5 5 5-2 2-5-5-5 5-2-2 5-5z"/></svg></button>` : ''}</header><p class="hp">${p}</p>
-${list.length && !typing ? `<div class="prov">${list.map(([k, n]) => `<button data-p="${k}">Continue with ${n}</button>`).join('')}</div><button class="quiet" id="hN">${stay ? `Stay as ${esc(stay)}` : 'Or just type a name'}</button>`
-  : `<form id="hF" novalidate><label for="hI">Your name</label><input id="hI" type="text" name="name" value="${esc(v)}" maxlength="24" autocomplete="name" autocapitalize="words" spellcheck="false" enterkeyhint="go" placeholder="Or a nickname" aria-describedby="hE"><p id="hE" role="alert"></p><button class="cta" id="hG">${go}</button></form>`}
-<p class="hs">${list.length && !typing ? 'You choose the name others see. ' : 'Everyone can see it on the leaderboard. '}<a href="privacy.html" target="_blank" rel="noopener">Privacy</a></p></section>`;
-      const box = el.querySelector('.sheet'), wide = matchMedia('(hover:hover)').matches; (wide && $('hI') || box).focus({preventScroll:true}); if (x) { $('hX').onclick = () => end(false); el.firstChild.onclick = () => end(false); }
-      el.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { Snd.start(); Snd.fx('tap'); el.querySelectorAll('button').forEach(z => z.disabled = true); b.textContent = 'Opening'; Acc.go(b.dataset.p, x); });
-      if ($('hN')) $('hN').onclick = () => { Snd.start(); Snd.fx('tap'); stay ? end(true) : paint(true); };
-      if ($('hF')) $('hF').onsubmit = async e => {
-        e.preventDefault(); const n = tidy($('hI').value), say = t => { $('hE').textContent = t; $('hI').focus(); }, w = nameWrong(n); if (w) return say(w); if (x && n === save.name) return end(false); Snd.start(); Snd.fx('tap'); const b = $('hG'); b.disabled = true; b.textContent = 'Saving';
-        const r = await Net.call('board_name', {p:save.join === false ? null : Net.me(), n}, 1); if (!b.isConnected) return; b.disabled = false; b.textContent = go;
-        if (r === false) return say("That name can't be used here. Try another."); if (r === undefined && (x || Acc.on)) return say("Couldn't save it. Try again in a minute."); // a first visit goes on without a connection
-        if (!save.name) Net.hit('named'); save.name = n; keep(); Rank.forget(); end(true); };
-    };
-    el.hidden = false; paint(false);
+    const el = $('hello'), end = r => { el.hidden = true; el.innerHTML = ''; $('tower').inert = false; helloOff = null; res(r); }; helloOff = x ? () => end(false) : null; $('tower').inert = true; el.hidden = false;
+    el.innerHTML = `<div class="hv"></div><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="hT" tabindex="-1"><div class="port">${ch(who, 'joy', {bare:1})}</div><header><div id="hT">${h}</div>${x ? `<button class="ib" id="hX" aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5l2-2 5 5 5-5 2 2-5 5 5 5-2 2-5-5-5 5-2-2 5-5z"/></svg></button>` : ''}</header><p class="hp">${p}</p>
+<form id="hF" novalidate><label for="hI">Your name</label><input id="hI" type="text" name="name" value="${esc(v)}" maxlength="24" autocomplete="name" autocapitalize="words" spellcheck="false" enterkeyhint="go" placeholder="Or a nickname" aria-describedby="hE"><p id="hE" role="alert"></p><button class="cta" id="hG">${go}</button></form>
+<p class="hs">Everyone can see it on the leaderboard. <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></p></section>`;
+    // a phone's keyboard would hide the card, so only a computer starts in the box
+    (matchMedia('(hover:hover)').matches ? $('hI') : el.querySelector('.sheet')).focus({preventScroll:true}); if (x) { $('hX').onclick = () => end(false); el.firstChild.onclick = () => end(false); }
+    $('hF').onsubmit = async e => {
+      e.preventDefault(); const n = tidy($('hI').value), say = t => { $('hE').textContent = t; $('hI').focus(); }, w = nameWrong(n); if (w) return say(w); if (x && n === save.name) return end(false); Snd.start(); Snd.fx('tap'); const b = $('hG'); b.disabled = true; b.textContent = 'Saving';
+      const r = await Net.call('board_name', {p:save.join === false ? null : Net.me(), n}); if (!b.isConnected) return; b.disabled = false; b.textContent = go;
+      if (r === false) return say("That name can't be used here. Try another."); if (r === undefined && x) return say("Couldn't save it. Try again in a minute."); // a first visit goes on without a connection
+      if (!save.name) Net.hit('named'); save.name = n; keep(); Rank.forget(); end(true); };
   });
 }
 // lifts the card above a phone's keyboard
 window.visualViewport?.addEventListener('resize', () => { const v = window.visualViewport; $('hello').style.setProperty('--kb', Math.max(0, Math.round(innerHeight - v.height - v.offsetTop)) + 'px'); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && helloOff) { e.stopImmediatePropagation(); helloOff(); } }, true);
 const rename = async then => { if (await hello({h:'Change your name', p:'This is the name on the leaderboards.', v:save.name, go:'Save', x:1, who:'ines'})) { toast(`You are now ${save.name}.`, 'good'); then(); } };
-const signIn = async then => { const list = await Acc.providers(); if (list.length) await hello({h:'Sign in', p:'Your name and leaderboard scores will follow you to any phone or computer.', list, stay:save.name || 'you are', x:1}); then?.(); };
-// every visit starts here: sign in, or give a name, before anything else opens
-async function door(note) {
-  $('hello').innerHTML = '<div class="hv"></div>'; $('hello').hidden = false; $('tower').inert = true; const open1 = () => { $('hello').hidden = true; $('hello').innerHTML = ''; $('tower').inert = false; };
-  const b = await Acc.back(); if (Acc.on) await Acc.token(); if (Acc.on) await Acc.link();
-  if (b?.ok && !save.name) { const n = shortName(b.name); await hello({h:n ? `Hello, ${esc(n.split(' ')[0])}` : 'Welcome', p:'This is how others will see you on the leaderboard. Change it if you like.', v:n, go:'Looks good'}); return; }
-  if (b?.you) skills(); if (b?.ok) { open1(); toast(`Signed in as ${save.name}.`, 'good'); return; }
-  const known = !!save.name && !save.again, list = Acc.on || (known && save.asked) ? [] : await Promise.race([Acc.providers(), new Promise(r => setTimeout(r, 2500, []))]);
-  if (known && !list.length) { open1(); if (b && !b.ok && !b.no) toast("That sign-in didn't work. Try again from the You tab.", 'bad', 3200); return; }
-  const no = note || (b && !b.ok && !b.no ? 'That sign-in didn\'t work. Try again, or pick another way in.' : ''), old = !fresh();
-  if (list.length) { await hello({h:save.again ? 'Welcome back' : save.name ? 'Sign in' : 'Sign in to play', p:no || (save.name || old ? `${save.name ? 'Your' : 'The leaderboards now show real names. Sign in, and your'} name and leaderboard scores ${save.name ? 'will ' : ''}follow you to any phone or computer.` : "You're the new product manager for Pickle, an AI that answers customers."), list, stay:save.name, v:save.name}); save.asked = 1; delete save.again; keep(); return; }
-  await hello({h:"What's your name?", p:no || (old ? 'The leaderboards now show real names, so tell us yours.' : "You're the new product manager for Pickle, an AI that answers customers."), v:save.name, go:old ? 'Save my name' : 'Start'}); delete save.again; keep();
-}
+// a first visit starts here: a name, before anything else opens
+async function door() { if (save.name) return; const old = !fresh(); await hello({h:"What's your name?", p:old ? 'The leaderboards now show real names, so tell us yours.' : "You're the new product manager for Pickle, an AI that answers customers.", go:old ? 'Save my name' : 'Start'}); }
 
 /* ---------- weekdays and the streak: Monday to Friday, with one free miss a week ---------- */
 const DAY1 = Date.UTC(2026, 11, 28); // a Monday, and dilemma 1
@@ -860,7 +819,7 @@ const inviteText = () => `Our team is playing On it this week. Five minutes a da
 async function invite() { Net.hit('share'); if (navigator.share) { navigator.share({text:inviteText()}).catch(() => {}); return; } copyText(inviteText(), $('tShare'), 'Invite your team'); }
 
 /* ---------- the numbers page, at #numbers: totals only ---------- */
-const COUNTED = [['new','New players'],['link_open','Arrived from a shared link'],['first_done','Finished their first day'],['returned','Came back on another day'],['week_later','Still playing a week later'],['share','Times someone shared'],['type_done','PM type tests finished'],['type_play','Played on after the test'],['named','Gave a name'],['signed','Signed in'],['dilemma','Dilemmas answered'],['score_daily','Daily shifts on the leaderboard'],['score_boss','Boss rounds on the leaderboard'],['day_done','Days finished'],['week_done','Weeks finished'],['habit_tried','Habits tried at work'],['team_new','Teams started'],['team_join','People who joined a team'],['open','Daily visits']];
+const COUNTED = [['new','New players'],['link_open','Arrived from a shared link'],['first_done','Finished their first day'],['returned','Came back on another day'],['week_later','Still playing a week later'],['share','Times someone shared'],['type_done','PM type tests finished'],['type_play','Played on after the test'],['named','Gave a name'],['dilemma','Dilemmas answered'],['score_daily','Daily shifts on the leaderboard'],['score_boss','Boss rounds on the leaderboard'],['day_done','Days finished'],['week_done','Weeks finished'],['habit_tried','Habits tried at work'],['team_new','Teams started'],['team_join','People who joined a team'],['open','Daily visits']];
 async function numbers() {
   more('The numbers', '<p class="src">Loading</p>'); const r = await Net.call('numbers'); if (screen !== 'more') return; const n = (k, i) => r?.[k]?.[i] || 0, pc = k => n('new', 2) ? Math.round(100*n(k, 2)/n('new', 2)) + '%' : 'none yet';
   more('The numbers', !r ? `<p class="versus">${Net.on ? "The numbers didn't load. Try again in a minute." : 'The numbers live on the public website.'}</p>` : `<p class="intro2">Anonymous totals from the website. Nobody's name, address or answers are here.</p><section><div class="bars">${[['first_done','New players who finish a day'],['returned','New players who come back'],['week_later','Still playing after a week']].map(([k, t]) => `<div><span>${t}</span><span>${pc(k)}</span><i style="--w:${n('new', 2) ? Math.min(100, 100*n(k, 2)/n('new', 2)) : 0}%"></i></div>`).join('')}</div></section><section class="panel"><table class="nums"><tr><th></th><th>7 days</th><th>30 days</th><th>All</th></tr>${COUNTED.map(([k, t]) => `<tr><td>${t}</td>${[0,1,2].map(i => `<td>${n(k, i).toLocaleString('en-US')}</td>`).join('')}</tr>`).join('')}</table></section>`);
@@ -876,9 +835,7 @@ const Rank = (() => { // k: 'd' is today's shift, 'b' is this week's boss
   const first = (k, pts, tie = 0) => { if (mine(k)) return false; save.lb[k] = {key:key(k), pts, tie}; keep(); return true; };
   // answers with the board, and puts your score on it if it isn't there yet. Undefined when it can't be reached
   function load(k) { const b = key(k), m = mine(k), send = m && !m.sent && joins(); if (busy[b]) return busy[b].then(r => send && !m.sent ? load(k) : r);
-    return busy[b] = Net.call(send ? 'score' : 'board', send ? {b, p:Net.me(), n:save.name, s:m.pts, t:m.tie} : {b, p:joins() ? Net.me() : null}, joins()).then(r => { busy[b] = null; if (r) { got[b] = r;
-      // the board has the last word: with an account, the first try may have been on another device
-      if (r.me && joins() && b === key(k)) { save.lb[k] = {key:b, pts:r.me[2], tie:r.me[3], sent:1}; if (Acc.on) save.name = r.me[1]; keep(); } } return r || undefined; }); }
+    return busy[b] = Net.call(send ? 'score' : 'board', send ? {b, p:Net.me(), n:save.name, s:m.pts, t:m.tie} : {b, p:joins() ? Net.me() : null}).then(r => { busy[b] = null; if (r) { got[b] = r; if (send && r.me) { m.sent = 1; keep(); } } return r || undefined; }); }
   return {mine, joins, first, load, seen:k => got[key(k)], forget:() => { for (const b in got) delete got[b]; }};
 })();
 const BARS = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10h4v8H2zM8 3h4v15H8zM14 7h4v11h-4z"/></svg>';
@@ -905,7 +862,7 @@ ${Net.on ? `<details class="more2"><summary><span>Your name and the rules</span>
   $('ranks').querySelectorAll('.seg button').forEach(b => b.onclick = () => { Snd.fx('tap'); if (b.dataset.k !== rkK) ranks(b.dataset.k); });
   on('rkX', () => rkFrom === 'result' || rkFrom === 'boss' ? show(rkFrom) : fresh() ? home() : today()); on('rkTry', again); on('rkAsk', () => shareRank(k, r)); on('rkGo', () => D ? told(() => intro('daily')) : bossWeek());
   on('rkAdd', () => { save.join = true; keep(); Rank.forget(); again(); });
-  on('rkOff', async () => { save.join = false; for (const i of ['d','b']) if (Rank.mine(i)) Rank.mine(i).sent = 0; keep(); await Net.call('board_leave', {p:Net.me()}, 1); Rank.forget(); toast('You are off the leaderboards.', 'good'); if (screen === 'ranks') again(); });
+  on('rkOff', async () => { save.join = false; for (const i of ['d','b']) if (Rank.mine(i)) Rank.mine(i).sent = 0; keep(); await Net.call('board_leave', {p:Net.me()}); Rank.forget(); toast('You are off the leaderboards.', 'good'); if (screen === 'ranks') again(); });
   on('rkN', () => rename(() => { if (screen === 'ranks') ranks(k); }));
 }
 const rankText = (k, r) => { const me = r.me, at = r.n > 1 ? `I'm ${nth(me[0])} of ${num(r.n)}` : "I'm first on the board"; return k === 'd' ? `${at} on today's shift in On it. Everyone gets the same problems, and only the first try counts.\nBeat my ${num(me[2])}: ${SHARE_URL}#beat-${me[2]}-${dayKey()}` : `${at} in this week's boss round in On it. One message, 60 words, and only the first try counts. I got ${me[2]} of 100.\nYour turn: ${SHARE_URL}#boss`; };
@@ -984,14 +941,12 @@ const told = f => save.story ? f() : story(f);
 /* ---------- you: title, type, skills and habits, opened one at a time ---------- */
 function skills() {
   show('skills'); const La = ladder(), k0 = save.type?.k;
-  $('skills').innerHTML = `<div class="bwrap">${Net.on && save.name ? `<section class="idc"><p><b>${esc(save.name)}</b><small>${Acc.on ? `Signed in with ${Acc.via}` : 'Your name on the leaderboards'}</small></p><button class="go2" id="skN">Change name</button></section>` : ''}<section class="me"><h2>${La.n}</h2>${stairs()}<p class="xpl">${La.to}</p></section>
+  $('skills').innerHTML = `<div class="bwrap">${Net.on && save.name ? `<section class="idc"><p><b>${esc(save.name)}</b><small>Your name on the leaderboards</small></p><button class="go2" id="skN">Change name</button></section>` : ''}<section class="me"><h2>${La.n}</h2>${stairs()}<p class="xpl">${La.to}</p></section>
 <button class="kind" id="skT">${typeArt(k0 || 'd0')}<span><b>${k0 ? PERSONAS[k0].n : 'What kind of PM are you?'}</b>${k0 ? TYPES[k0].t : 'Seven situations, two minutes, 11 types.'}</span></button>
 <div class="acc">${SK.map(k => { const C = Object.keys(CAPS).filter(c => CAPS[c].k === k), avg = C.reduce((n, c) => n + xpOf(c), 0)/C.length; return `<details name="you"><summary><span style="display:flex;gap:12px;align-items:center">${badge(k)}${SKILLS[k]}</span>${dots(avg)}</summary><div class="in">${C.map(capFull).join('')}</div></details>`; }).join('')}</div>
 <div class="acc"><details name="you"><summary><span>Project habits</span>${save.tried.length ? `<small>${save.tried.length} tried at work</small>` : ''}</summary><div class="in"><p>Eight things to settle early, before they turn into problems.</p>${save.tried.length ? `<button class="cta" id="skH">Share the ${save.tried.length === 1 ? 'one' : save.tried.length} you tried</button>` : ''}<div>${Object.keys(HABITS).map(h => `<details><summary><span>${HABITS[h].n}</span>${save.tried.includes(h) ? '<em>Tried</em>' : ''}</summary><p>${HABITS[h].d}</p>${ticks(h)}<button class="alt hc" data-h="${h}">Copy the checklist</button></details>`).join('')}</div></div></details></div>
-<div class="acc" id="skA" ${Acc.on ? '' : 'hidden'}><details name="you"><summary><span>Your account</span></summary><div class="in"><p>${Acc.on ? 'Your name and leaderboard scores are on every device where you sign in. Your days, skills and streak stay on this one.' : ''}</p><div class="two"><button class="alt flat" id="skO">Sign out</button><button class="alt flat" id="skD">Delete account</button></div></div></details></div>
-<div class="foot2"><button class="quiet" id="skI" hidden>Sign in</button><button class="quiet" id="storyB">Meet Pickle again</button>${Net.on ? '<a class="quiet lk" href="privacy.html" target="_blank" rel="noopener">Privacy</a>' : ''}</div></div>`;
-  const on = (i, f) => $(i) && ($(i).onclick = () => { Snd.start(); Snd.fx('tap'); f(); }); on('skN', () => rename(skills)); on('skI', () => signIn(skills)); if (!Acc.on) Acc.providers().then(l => { if ($('skI')) $('skI').hidden = !l.length; });
-  on('skO', () => { Acc.out(); home(); door(); }); let sure = false; on('skD', async () => { const b = $('skD'); if (!sure) { sure = true; b.textContent = 'Tap again to delete'; return; } b.disabled = true; b.textContent = 'Deleting'; if (await Net.call('account_delete', {}, 1)) { Acc.out(); home(); door('Your account, name and scores are deleted. You can start again whenever you like.'); } else if (b.isConnected) { b.disabled = false; b.textContent = "Couldn't connect. Try again"; } });
+<div class="foot2"><button class="quiet" id="storyB">Meet Pickle again</button>${Net.on ? '<a class="quiet lk" href="privacy.html" target="_blank" rel="noopener">Privacy</a>' : ''}</div></div>`;
+  if ($('skN')) $('skN').onclick = () => { Snd.start(); Snd.fx('tap'); rename(skills); };
   $('skills').querySelectorAll('.hc').forEach(b => b.onclick = () => copyText(checklistText(b.dataset.h), b, 'Copy the checklist')); $('skills').scrollTop = 0; if ($('skH')) $('skH').onclick = shareHabits; $('skT').onclick = () => { Snd.fx('tap'); typeTest(); }; $('storyB').onclick = () => { Snd.start(); story(); };
 }
 $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => { Snd.start(); Snd.fx('tap'); ({home, today, more:() => teamPage(), skills})[b.dataset.t](); });

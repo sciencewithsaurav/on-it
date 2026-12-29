@@ -23,7 +23,7 @@ A fast browser game for newer product managers. You look after Pickle, an AI tha
 - **Daily shift:** the same shift for everyone, with a score to beat.
 - **Boss round:** write the message yourself and get it scored.
 
-The website first asks for a name, or a sign-in if you have switched one on. After that, a first visit shows only the main game. Everything else opens after the first day, and shared links always work.
+The website first asks for a name. After that, a first visit shows only the main game. Everything else opens after the first day, and shared links always work.
 
 Everything you do trains one of 18 skills across communication, accountability, responsiveness, ownership and delivery.
 
@@ -59,10 +59,10 @@ To run your own copy, create a Supabase project, run `database/setup.sql` in its
 
 The leaderboards for the daily shift and the boss of the week count each player's first try. Players appear under the name they chose, and can change it on the You tab or take their scores off again. Scores are worked out in the browser, so treat the boards as fun and not as proof.
 
-## Names and signing in
+## Names
 
 Names go through the same checks in the browser and in the database: 2 to 24 characters, no links or code, and none of the words in the private table `onit.blocked`. That table starts empty, so add your own words to it.
 
-Players can also sign in with LinkedIn, Google or Facebook, so that their name and leaderboard scores follow them to other devices. Each button appears by itself once that provider is switched on in Supabase, under Authentication. Set the site's address there as the Site URL and as a redirect URL. Every provider needs its own client ID and secret, which belong in Supabase and never in this code. Read `privacy.html` and change it to fit your own copy.
+There are no accounts and no passwords. A name is stored only once its player has a score on a leaderboard. Read `privacy.html` and change it to fit your own copy.
 
 On GitHub Pages, the boss round is scored by a built-in checklist. Inside Claude, Claude scores it.
