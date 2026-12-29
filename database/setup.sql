@@ -1,7 +1,7 @@
--- On it: votes, team weeks and anonymous counts, for a Supabase project.
+-- On it: votes, leaderboards, team weeks and anonymous counts, for a Supabase project.
 -- To set up your own copy, run this once in the SQL editor. Running it again is safe and keeps the data.
 -- The tables sit in a private schema. The website can only call the functions at the bottom,
--- which return totals and never one person's answers.
+-- which return totals, and scores under made-up names. They never return a player's id or answers.
 
 create schema if not exists onit;
 revoke all on schema onit from public;
@@ -17,12 +17,18 @@ create table if not exists onit.members (
   lines jsonb not null default '{}', skills jsonb not null default '{}', primary key (team, player));
 
 create table if not exists onit.types (player uuid primary key, type text not null);
+-- board: 'd20261229' is the daily shift of that date, 'b20261228' the boss round of the week that starts on that Monday.
+-- name: the number of a made-up name (the list is in game.js), so nobody can type one. tie: words used; fewer is better.
+create table if not exists onit.scores (
+  board text not null, player uuid not null, name smallint not null check (name between 0 and 1599),
+  pts integer not null, tie smallint not null default 0, at timestamptz not null default now(), primary key (board, player));
 
 alter table onit.votes enable row level security;
 alter table onit.counts enable row level security;
 alter table onit.teams enable row level security;
 alter table onit.members enable row level security;
 alter table onit.types enable row level security;
+alter table onit.scores enable row level security;
 
 create or replace function onit.bump(e text) returns void language sql set search_path = '' as $$
   insert into onit.counts as c (event, n) values (e, 1) on conflict (day, event) do update set n = c.n + 1 $$;
@@ -60,6 +66,54 @@ begin
   insert into onit.types as x (player, type) values (p, t) on conflict (player) do update set type = excluded.type;
   return (select json_build_array(count(*) filter (where type = t), count(*)) from onit.types);
 end $$;
+
+-- the top 8, your own place with one neighbour on each side, how many played, and the last winner
+-- a row is [place, name, points, words, is it you, position in the list]
+create or replace function onit.board(b text, p uuid) returns json language sql stable set search_path = '' as $$
+  with r as (select player, name, pts, tie, rank() over (order by pts desc, tie) as place, row_number() over (order by pts desc, tie, at) as seq
+      from onit.scores where board = b),
+    me as (select seq from r where player = p)
+  select json_build_object('n', (select count(*) from r),
+    'me', (select json_build_array(place, name, pts, tie, true, seq) from r where player = p),
+    'rows', coalesce((select json_agg(json_build_array(place, name, pts, tie, coalesce(player = p, false), seq) order by seq) from r
+      where seq <= 8 or seq between (select seq - 1 from me) and (select seq + 1 from me)), '[]'),
+    'last', (select json_build_array(name, pts, tie) from onit.scores
+      where board = left(b, 1) || to_char(to_date(substr(b, 2), 'YYYYMMDD') - case left(b, 1) when 'd' then 1 else 7 end, 'YYYYMMDD')
+      order by pts desc, tie, at limit 1)) $$;
+
+create or replace function public.onit_board(b text, p uuid) returns json
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if b is null or b !~ '^[db]20[0-9]{6}$' then return null; end if;
+  return onit.board(b, p);
+end $$;
+
+-- the first score a player sends for a board is the one that counts; answers with the board
+create or replace function public.onit_score(b text, p uuid, n integer, s integer, t integer) returns json
+language plpgsql security definer set search_path = '' as $$
+declare d date;
+begin
+  if b is null or p is null or n is null or s is null or t is null or b !~ '^[db]20[0-9]{6}$' or n not between 0 and 1599
+    or t not between 0 and 400 or s not between 0 and (case left(b, 1) when 'd' then 12000 else 100 end) then return null; end if;
+  d := to_date(substr(b, 2), 'YYYYMMDD');
+  -- today or this week, wherever in the world the player is
+  if left(b, 1) = 'd' and d not between current_date - 1 and current_date + 1 then return null; end if;
+  if left(b, 1) = 'b' and (extract(isodow from d) <> 1 or d not between current_date - 7 and current_date + 1) then return null; end if;
+  if (select count(*) from onit.scores where board = b) < 20000 then
+    insert into onit.scores (board, player, name, pts, tie) values (b, p, n, s, t) on conflict do nothing;
+    if found then
+      perform onit.bump(case left(b, 1) when 'd' then 'score_daily' else 'score_boss' end);
+      delete from onit.scores where at < now() - interval '60 days';
+    end if;
+  end if;
+  return onit.board(b, p);
+end $$;
+
+create or replace function public.onit_board_name(p uuid, n integer) returns void
+language sql security definer set search_path = '' as $$ update onit.scores set name = n where player = p and n between 0 and 1599 $$;
+
+create or replace function public.onit_board_leave(p uuid) returns void
+language sql security definer set search_path = '' as $$ delete from onit.scores where player = p $$;
 
 create or replace function public.onit_team_new(p uuid) returns text
 language plpgsql security definer set search_path = '' as $$
@@ -131,6 +185,7 @@ language sql stable security definer set search_path = '' as $$
 
 do $$ declare f text; begin
   foreach f in array array['onit_vote(text,uuid,integer)','onit_hit(text)','onit_type(uuid,text)','onit_team_new(uuid)','onit_team_join(text,uuid)',
+    'onit_board(text,uuid)','onit_score(text,uuid,integer,integer,integer)','onit_board_name(uuid,integer)','onit_board_leave(uuid)',
     'onit_team_put(text,uuid,jsonb,jsonb)','onit_team_get(text)','onit_team_leave(text,uuid)','onit_numbers()'] loop
     execute format('revoke all on function public.%s from public, authenticated', f);
     execute format('grant execute on function public.%s to anon', f);

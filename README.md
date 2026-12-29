@@ -44,7 +44,7 @@ Open `index.html` in a browser. There is nothing to build or install. Progress i
 | `situations.js` | 100 more situations, 30 more problems, and the project questions for weeks 5 to 12 |
 | `projects.js` | The twelve weekly projects and their sessions |
 | `config.js` | The address and public key of the online database |
-| `database/setup.sql` | The database: votes, team weeks and anonymous counts |
+| `database/setup.sql` | The database: votes, leaderboards, team weeks and anonymous counts |
 | `game.js` | Game logic, characters and sound |
 | `preview.png` | The picture that shows when the link is shared |
 
@@ -54,6 +54,8 @@ To change the wording or add situations, edit `content.js`, `situations.js`, `ty
 
 These use a small [Supabase](https://supabase.com) database. The website can only call the functions in `database/setup.sql`, which return totals and never one person's answers. Each browser gets a random number so that one player gets one vote. Plays, returns and shares are counted as daily totals without names, and browsers that ask not to be tracked are not counted.
 
-To run your own copy, create a Supabase project, run `database/setup.sql` in its SQL editor, and put the project's address and publishable key in `config.js`. With an empty address, the game runs without votes and teams.
+To run your own copy, create a Supabase project, run `database/setup.sql` in its SQL editor, and put the project's address and publishable key in `config.js`. With an empty address, the game runs without votes, leaderboards and teams.
+
+The leaderboards for the daily shift and the boss of the week count each player's first try. Players appear under made-up names, nobody can type one, and anyone can take their scores off again. Scores are worked out in the browser, so treat the boards as fun and not as proof.
 
 On GitHub Pages, the boss round is scored by a built-in checklist. Inside Claude, Claude scores it.

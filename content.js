@@ -488,12 +488,20 @@ const CASTS = [
 ];
 
 // Boss round: the player writes the message. "need" feeds the built-in checklist.
+// one of these is the boss of the week, in this order, starting with the sixth. Add new ones at the end
 const BOSSES = [
  {w:'mira',cap:'expect',s:"It's 4 pm. You just learned that Friday's launch will slip by a week. Mira is about to tell the press it's on time.",need:/slip|late|delay|move|week|not (be )?(ready|friday)|push/i},
  {w:'maya',cap:'care',s:"Pickle told Maya her order was cancelled. It wasn't, and she has already bought the same thing somewhere else. She is annoyed.",need:/cancel|wrong|mistake|error|incorrect/i},
  {w:'kenji',cap:'mistakes',s:"You changed the spec twice this week, and Kenji's team worked the weekend because of it. Write to him.",need:/chang|spec|weekend/i},
  {w:'theo',cap:'expect',s:'Theo promised a client a feature you never agreed to. The client call is tomorrow at 9. Write to him.',need:/feature|promis|client|call/i},
- {w:'ada',cap:'mistakes',s:"Ada warned you that Pickle wasn't ready. You shipped it anyway, and it went wrong. Write to her.",need:/warn|right|ship|ready|listen/i}
+ {w:'ada',cap:'mistakes',s:"Ada warned you that Pickle wasn't ready. You shipped it anyway, and it went wrong. Write to her.",need:/warn|right|ship|ready|listen/i},
+ {w:'omar',cap:'mistakes',s:"The refund rules changed this morning, and you forgot to tell Support. Omar's team has given 30 customers the wrong answer. Write to him.",need:/rule|refund|chang|forgot|wrong|tell/i},
+ {w:'ines',cap:'mistakes',s:"You showed a client Ines's unfinished design, although she had asked you not to. The client hates it. Write to her.",need:/show|shar|sent|design|client/i},
+ {w:'mira',cap:'decide',s:'The bank wants voice mode by March. The team can do that or fix refunds, but not both. You have chosen the refunds. Tell Mira.',need:/refund|voice|chos|choos|decid|march/i},
+ {w:'theo',cap:'expect',s:'You are stopping photo filters today. One of Theo\'s clients pays for them, and he will hear it from them if you don\'t write first.',need:/stop|filter|end|remov|switch|clos/i},
+ {w:'kenji',cap:'incident',s:'Last night\'s release charges some customers twice. Kenji can undo it in five minutes, and he is waiting for your OK. Write to him.',need:/undo|roll|revert|yes|ok\b|go ahead|twice|charg/i},
+ {w:'ada',cap:'risk',s:"Ada needs one more week to test what Pickle says about medicines. Sales wants it live on Monday, and you haven't answered her for two days. You decide to wait.",need:/wait|week|test|monday|live|later/i},
+ {w:'maya',cap:'care',s:"Maya's birthday flowers came a day late, because Pickle gave the shop the wrong date. She has written to you twice. Write to her.",need:/late|wrong|date|flower|mistake|sorry/i}
 ];
 
 const PERSONAS = {
