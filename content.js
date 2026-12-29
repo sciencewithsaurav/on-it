@@ -518,3 +518,19 @@ const DAYS = {
  fri:{n:'Friday',st:"Pickle 2 goes live today.",s:'Fri',dur:134,msgs:7,par:4,cast:1,slow:0.24,pat:28,cap:3,ti:'Launch day',tx:'Everything at once, and faster. If four lights go out, the day is over.'},
  daily:{n:'Daily shift',st:"Another busy day for Pickle, and the same one for every player.",s:'Daily',dur:122,msgs:6,par:4,cast:1,slow:0.22,pat:29,cap:3,ti:"Today's shift",tx:'Everyone who plays today gets the same problems in the same order. There is a new one tomorrow.'}
 };
+
+// What people say the next day, two versions each. {y} becomes "yesterday" or "on Friday".
+const MEMORY = {
+ broke:['{y} you gave me a time, and then nothing came. So I am asking early.','I told people it was coming. Then {y} it wasn\'t.'],
+ ghost:['I asked you something {y}. I am still a little bit waiting.','Are you around today? It was very quiet {y}.'],
+ crash:['Something nobody owned landed on my team {y}. Let\'s not do that again.','I spent the evening on something that had no owner {y}.'],
+ 'Blank cheque':['You said yes {y}. Is today\'s yes a real one?','After {y}, I add a week to every date you give me.'],
+ 'Fog machine':['I read what you wrote {y} three times. Short version today, please.','I still don\'t know what you decided {y}.'],
+ 'Hot potato':['{y} I went round four desks, and came back to yours.','Please don\'t send me to somebody else, like {y}.'],
+ 'Shields up':['I wasn\'t blaming you {y}. I just needed an answer.','Can we skip the part about whose fault it is? We did that {y}.'],
+ poor:['What you told me {y} didn\'t really help.','Let\'s try again. It didn\'t go well {y}.'],
+ kept:['You did what you said {y}. I told everyone.','{y} you were on time. I nearly fell off my chair.'],
+ strong:['That was clear, what you said {y}. So I came straight to you.','What you said {y} worked. Next one.'],
+ // the reason shown before the day starts
+ why:{broke:'You missed a promise.', ghost:'You never answered.', crash:'A problem with no owner landed on them.', 'Blank cheque':'You promised something you had not checked.', 'Fog machine':'Your answer left them guessing.', 'Hot potato':'You passed the problem on.', 'Shields up':'You defended yourself first.', poor:'Your answer did not help.', kept:'You kept your promise.', strong:'Your answer helped.'}
+};

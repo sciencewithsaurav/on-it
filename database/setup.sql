@@ -16,10 +16,13 @@ create table if not exists onit.members (
   team text not null references onit.teams on delete cascade, player uuid not null,
   lines jsonb not null default '{}', skills jsonb not null default '{}', primary key (team, player));
 
+create table if not exists onit.types (player uuid primary key, type text not null);
+
 alter table onit.votes enable row level security;
 alter table onit.counts enable row level security;
 alter table onit.teams enable row level security;
 alter table onit.members enable row level security;
+alter table onit.types enable row level security;
 
 create or replace function onit.bump(e text) returns void language sql set search_path = '' as $$
   insert into onit.counts as c (event, n) values (e, 1) on conflict (day, event) do update set n = c.n + 1 $$;
@@ -46,7 +49,16 @@ end $$;
 create or replace function public.onit_hit(e text) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
-  if e in ('new','open','first_done','returned','week_later','day_done','week_done','share','link_open','habit_tried') then perform onit.bump(e); end if;
+  if e in ('new','open','first_done','returned','week_later','day_done','week_done','share','link_open','habit_tried','type_start','type_done','type_play') then perform onit.bump(e); end if;
+end $$;
+
+-- the latest PM type of each player; answers with [how many share this type, how many have taken the test]
+create or replace function public.onit_type(p uuid, t text) returns json
+language plpgsql security definer set search_path = '' as $$
+begin
+  if p is null or t is null or t !~ '^(all|[carod][01])$' then return null; end if;
+  insert into onit.types as x (player, type) values (p, t) on conflict (player) do update set type = excluded.type;
+  return (select json_build_array(count(*) filter (where type = t), count(*)) from onit.types);
 end $$;
 
 create or replace function public.onit_team_new(p uuid) returns text
@@ -118,7 +130,7 @@ language sql stable security definer set search_path = '' as $$
     from onit.counts group by event) x $$;
 
 do $$ declare f text; begin
-  foreach f in array array['onit_vote(text,uuid,integer)','onit_hit(text)','onit_team_new(uuid)','onit_team_join(text,uuid)',
+  foreach f in array array['onit_vote(text,uuid,integer)','onit_hit(text)','onit_type(uuid,text)','onit_team_new(uuid)','onit_team_join(text,uuid)',
     'onit_team_put(text,uuid,jsonb,jsonb)','onit_team_get(text)','onit_team_leave(text,uuid)','onit_numbers()'] loop
     execute format('revoke all on function public.%s from public, authenticated', f);
     execute format('grant execute on function public.%s to anon', f);

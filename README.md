@@ -14,6 +14,8 @@ A fast browser game for newer product managers. You look after Pickle, an AI tha
 - **Project work:** each week is one project. Monday is a requirements session, Tuesday grooming, Wednesday backlog readiness, Thursday documentation and Friday the demo.
 - **Project page:** four things to settle early each week, such as who decides and who signs off. Blank lines come back as problems on Thursday and Friday.
 - **A habit to take to work:** each week ends with one habit and a checklist you can copy.
+- **What kind of PM are you?** Seven situations, two minutes and 11 types, from The Firefighter to The Ghost. The game then shows whether you really play that way. [Take the test](https://sciencewithsaurav.github.io/on-it/#type).
+- **Decisions that follow you:** trust carries over from day to day. People remember what you did, and a strong reply repairs it. Project health shows how the week is heading.
 - **Daily dilemma:** one question a weekday, the same for everyone, with no right answer. Answer it in a minute and see how other PMs voted.
 - **Streak:** Monday to Friday. Weekends are off, and one missed day a week is free.
 - **Team week:** share one link, play the same week, and see which habits the team misses most. No names, and no results until three people have played.
@@ -35,6 +37,7 @@ Open `index.html` in a browser. There is nothing to build or install. Progress i
 |---|---|
 | `index.html` | Page layout and styles |
 | `content.js` | Situations, skills, announcements, career levels and day settings |
+| `types.js` | The PM type test, the 11 types and how each one is drawn |
 | `dilemmas.js` | The forty daily dilemmas |
 | `habits.js` | The eight project habits and the situations that teach them |
 | `projects.js` | The four weekly projects and their sessions |
@@ -43,7 +46,7 @@ Open `index.html` in a browser. There is nothing to build or install. Progress i
 | `game.js` | Game logic, characters and sound |
 | `preview.png` | The picture that shows when the link is shared |
 
-To change the wording or add situations, edit `content.js`, `dilemmas.js` and `projects.js`.
+To change the wording or add situations, edit `content.js`, `types.js`, `dilemmas.js` and `projects.js`.
 
 ## Votes, teams and counts
 
