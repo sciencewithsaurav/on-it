@@ -12,7 +12,7 @@ const pad = n => String(n).padStart(2,'0');
 const dayKey = (d = new Date()) => d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate());
 
 /* ---------- saved progress (this browser only) ---------- */
-let save = {best:{}, lights:{}, used:[], week:{}, daily:{}, mute:false, xp:{}, boss:{}, story:false, wk:0, proj:{}, past:[], pace:1, plan:{}, tried:[], days:[], votes:{}, hits:{}, team:null, type:null, carry:null, stamps:{}};
+let save = {best:{}, lights:{}, used:[], week:{}, daily:{}, mute:false, xp:{}, boss:{}, story:false, wk:0, proj:{}, past:[], pace:1, plan:{}, tried:[], days:[], votes:{}, hits:{}, team:null, type:null, carry:null, stamps:{}, drops:[], casts:[]};
 try { save = Object.assign(save, JSON.parse(localStorage.getItem('onit.v1') || '{}')); } catch (e) {}
 const keep = () => { try { localStorage.setItem('onit.v1', JSON.stringify(save)); } catch (e) {} };
 
@@ -58,6 +58,26 @@ const LOOK = {
   extra:'<path d="M73 80C68 34 132 34 127 80" stroke="#fff" stroke-width="6" fill="none"/><rect x="66" y="72" width="13" height="22" rx="6" fill="#ff4a32"/><rect x="121" y="72" width="13" height="22" rx="6" fill="#c22a16"/><path d="M72 94c2 12 8 16 17 14" stroke="#0d1546" stroke-width="4" fill="none"/><circle cx="90" cy="107" r="4.500" fill="#0d1546"/>'}
 };
 Object.assign(LOOK, {
+ lena:{room:'#ffb3c4',floor:'#f28aa2',skin:'#f6cfb2',dark:'#dba685',top:'#ffc629',topD:'#e0a100',
+  prop:'<path d="M12 104h30l-4 46H16z" fill="#2340e6"/><path d="M27 104V66M20 104L12 78M34 104l9-26" stroke="#1f9d6b" stroke-width="4"/><path d="M19 66c-2-14 2-20 4-22l4 6 4-6c2 2 6 8 4 22z" fill="#ff4a32"/><path d="M5 78c-3-12 1-17 3-19l4 5 4-5c2 2 5 8 3 19z" fill="#fff"/><path d="M36 78c-2-11 1-17 3-19l4 5 4-5c2 2 6 8 3 19z" fill="#ffc629"/><path d="M146 24h42v30h-42z" fill="#fff"/><path d="M153 34h28M153 44h18" stroke="#2340e6" stroke-width="4"/>',
+  back:'<path d="M72 72c-16 14-14 40-8 58 6 3 13 0 13-6-4-16-3-30 4-42zM128 72c16 14 14 40 8 58-6 3-13 0-13-6 4-16 3-30-4-42z" fill="#b5471b"/><circle cx="69" cy="128" r="6" fill="#2340e6"/><circle cx="131" cy="128" r="6" fill="#2340e6"/>',
+  front:'<path d="M75 76C70 42 130 42 125 76c-3-10-10-17-25-20-15 3-22 10-25 20z" fill="#b5471b"/>',
+  extra:'<path d="M80 120h40v36H80z" fill="#1f9d6b"/><path d="M84 112l3 12M116 112l-3 12" stroke="#1f9d6b" stroke-width="6"/>'},
+ samuel:{room:'#7fd0ff',floor:'#4db1ee',skin:'#8a5636',dark:'#6d4027',top:'#0d1546',topD:'#070b2b',
+  prop:'<path d="M10 18h54v50H10z" fill="#fff"/><path d="M14 22h46v24H14z" fill="#ffe9ae"/><circle cx="37" cy="40" r="9" fill="#ffc629"/><path d="M14 46h46v18H14z" fill="#2340e6"/><path d="M18 54c5-4 9-4 14 0s9 4 14 0 9-4 14 0" stroke="#fff" stroke-width="3" fill="none"/><path d="M150 22h40v6h-40z" fill="#0d1546"/><path d="M156 28v18M170 28v18M184 28v18" stroke="#0d1546" stroke-width="3"/><path d="M151 46h10v13h-10zM165 46h10v13h-10zM179 46h10v13h-10z" fill="#ff4a32"/>',
+  back:'',front:'<path d="M75 72C72 44 90 40 100 40s28 4 25 32c-3-9-6-14-10-16-9 3-21 3-30 0-4 2-7 7-10 16z" fill="#e4e6f2"/>',
+  beard:'<path d="M76 80c1 22 11 33 24 33s23-11 24-33c-4 10-12 11-24 10-12 1-20 0-24-10z" fill="#e4e6f2"/>',
+  extra:'<path d="M88 112l12 16 12-16 5 3-13 32h-8l-13-32z" fill="#fff"/><path d="M96 126h8l3 24H93z" fill="#ffc629"/>'},
+ amara:{room:'#6fd6bd',floor:'#43b89b',skin:'#7a4a2e',dark:'#5f3720',top:'#fff',topD:'#d5dcf7',
+  prop:'<circle cx="34" cy="38" r="20" fill="#fff"/><path d="M34 26v13l9 5" stroke="#0d1546" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M10 104h46v46H10z" fill="#ffc629"/><path d="M10 104h46v11H10z" fill="#ff4a32"/><path d="M18 124h8M31 124h8M44 124h6M18 136h8M31 136h8" stroke="#0d1546" stroke-width="5"/><path d="M150 26h38v28h-38z" fill="#fff"/><path d="M158 36h22M158 45h14" stroke="#2340e6" stroke-width="4"/>',
+  back:'<path d="M70 62C60 20 140 14 134 60c-4 10-60 12-64 2z" fill="#2340e6"/>',
+  front:'<path d="M73 66C70 38 88 32 102 32s30 8 25 34c-14-9-40-9-54 0z" fill="#35bdf3"/><path d="M74 58c14-12 36-16 52-8M80 46c12-8 26-10 38-6" stroke="#2340e6" stroke-width="4" fill="none"/>',
+  extra:'<path d="M88 112l12 18 12-18 5 3-10 35H93l-10-35z" fill="#1f9d6b"/><path d="M122 128h16v10h-16z" fill="#ffc629"/><circle cx="74" cy="92" r="3.5" fill="#ffc629"/><circle cx="126" cy="92" r="3.5" fill="#ffc629"/>'},
+ elif:{room:'#ffa04d',floor:'#ea7d22',skin:'#f1c79c',dark:'#d9a273',top:'#6fd6bd',topD:'#43b89b',
+  prop:'<path d="M8 96h56v6H8zM14 62h44v34H14z" fill="#0d1546"/><path d="M19 67h34v24H19z" fill="#8fd6ff"/><path d="M25 79h3M31 73v12M37 76v6M43 71v16M49 77v4" stroke="#2340e6" stroke-width="3.500" stroke-linecap="round"/><path d="M148 24h40v30h-40z" fill="#fff"/><path d="M155 33h6M167 33h6M155 44h6M179 44h2M167 44h6" stroke="#ff4a32" stroke-width="6" stroke-linecap="round"/>',
+  back:'<path d="M68 78C60 34 140 34 132 78c2 20 8 34 4 50-9 6-19 3-21-3H85c-2 6-12 9-21 3-4-16 2-30 4-50z" fill="#3a1f14"/>',
+  front:'<path d="M75 77C72 42 128 42 125 77c-3-8-5-13-8-16H83c-3 3-5 8-8 16z" fill="#3a1f14"/>',
+  extra:'<path d="M75 88c-6 14-2 26 8 34M125 88c6 14 2 26-8 34" stroke="#fff" stroke-width="3" fill="none"/><circle cx="76" cy="85" r="4" fill="#fff"/><circle cx="124" cy="85" r="4" fill="#fff"/>'},
  rosa:{room:'#ffc629',floor:'#f2a900',skin:'#ecbd97',dark:'#d19a70',top:'#ff4a32',topD:'#c22a16',
   prop:'<path d="M8 44h58v6H8zM8 88h58v6H8z" fill="#0d1546"/><path d="M14 44V30h9l12 8c4 2 4 6 4 6zM42 88V74h9l9 8c3 2 3 6 3 6z" fill="#2340e6"/><path d="M14 88V74h9l9 8c3 2 3 6 3 6z" fill="#ff4a32"/>',
   back:'<circle cx="100" cy="37" r="16" fill="#e4e6f2"/>',front:'<path d="M75 76C71 42 129 42 125 76c-5-12-13-18-25-18s-20 6-25 18z" fill="#e4e6f2"/>',
@@ -125,7 +145,7 @@ const ladder = () => { const x = totalXp(), i = rankAt(x), n = RANKS[i + 1]; ret
 const stairs = () => { const i = rankAt(totalXp()); return `<div class="stairs" role="img" aria-label="Step ${i + 1} of ${RANKS.length} on the career ladder">${RANKS.map((_, k) => `<i class="${k < i ? 'on' : k === i ? 'on me' : ''}" style="height:${22 + k*11}%"></i>`).join('')}</div>`; };
 
 /* ---------- the project page: four lines a week, and what happens to blank ones ---------- */
-const page4 = () => PAGES[save.wk % 2], planMsg = (h, part) => MESSAGES.findIndex(m => m.plan === h && m.part === part && (part === 'pay' || m.v === Math.floor(save.wk % 4/2)));
+const page4 = () => PAGES[save.wk % 2], planMsg = (h, part) => { const n = Math.floor(save.wk % PROJECTS.length/2); return MESSAGES.findIndex(m => m.plan === h && m.part === part && (m.v || 0) === (part === 'pay' ? n % 2 : n)); };
 const planTag = m => `<p class="tagp ${m.part === 'set' ? '' : 'back'}">${m.part === 'set' ? 'For your project page' : 'You left this blank'}: ${HABITS[m.plan].q.charAt(0).toLowerCase() + HABITS[m.plan].q.slice(1)}</p>`;
 function fillLine(m, q) { const was = save.plan[m.plan], h = HABITS[m.plan], back = DAYS[page4().find(p => p[0] === m.plan)?.[2]]?.n; save.plan[m.plan] = m.part === 'set' ? (q === 2 ? 1 : 0) : q === 2 ? .5 : was; keep();
   const first = !save.seenPage; save.seenPage = true; paintHealth(true); const tail = first ? ' Every project has four lines like this.' : '';
@@ -225,11 +245,14 @@ function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79
 const shuffle = (a, r) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r()*(i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const hasP = m => m.r.some(r => r.p);
 
+// draws n things from a list. When all have been seen, the ones from longest ago come back first
+function draw(list, key, n, ok = () => true) { const all = shuffle(list.map((_, i) => i).filter(i => ok(list[i])), Math.random); let out = all.filter(i => !save[key].includes(i)).slice(0, n);
+  if (out.length < n) { const late = save[key].slice(-(list.length >> 1)); out = [...out, ...all.filter(i => !out.includes(i) && !late.includes(i)).slice(0, n - out.length)]; save[key] = late; } save[key] = [...save[key], ...out]; return out.map(i => list[i]); }
 function begin(day, code) { held = null;
   const D = DAYS[day], seedDay = day === 'daily' ? (code || dayKey()) : null, r = seedDay ? rng(+seedDay) : Math.random;
   let pool = MESSAGES.map((m, i) => i).filter(i => !MESSAGES[i].plan && !(MESSAGES[i].no || '').includes(day) && !(MESSAGES[i].w1 && save.wk && !seedDay));
   if (day === 'mon') pool = pool.filter(i => !hasP(MESSAGES[i]));
-  if (!seedDay) { const fresh = pool.filter(i => !save.used.includes(i)); if (fresh.length < D.msgs) save.used = []; else pool = fresh; }
+  if (!seedDay) { const fresh = pool.filter(i => !save.used.includes(i)); if (fresh.length < D.msgs) { save.used = save.used.slice(-90); const older = pool.filter(i => !save.used.includes(i)); if (older.length >= D.msgs) pool = older; } else pool = fresh; }
   // spread the messages over the six people, and mix those that make promises with those that don't
   let deck = shuffle(pool, r), queue = [], count = {};
   const want = day === 'mon' ? 0 : Math.round(D.msgs*.55);
@@ -245,8 +268,8 @@ function begin(day, code) { held = null;
   }
   document.querySelectorAll('.parcel,.pts').forEach(e => e.remove());
   G = {day, code:seedDay, D, t:0, rate:540/D.dur, queue, order:queue.map(() => shuffle([0,1,2], r)), qi:0, gap:.7, every:D.dur*.72/D.msgs,
-    par:shuffle(ORPHANS, r).slice(0, D.par), pi:0, pgap:D.par ? D.dur*.16 : 1e9, pevery:D.dur*.62/Math.max(1, D.par),
-    cast:D.cast ? shuffle(CASTS.filter(c => !(c.w1 && save.wk && !seedDay)), r)[0] : null, castAt:350 + r()*50,
+    par:seedDay ? shuffle(ORPHANS, r).slice(0, D.par) : draw(ORPHANS, 'drops', D.par), pi:0, pgap:D.par ? D.dur*.16 : 1e9, pevery:D.dur*.62/Math.max(1, D.par),
+    cast:!D.cast ? null : seedDay ? shuffle(CASTS, r)[0] : draw(CASTS, 'casts', 1, c => !c.w1 || !save.wk)[0], castAt:350 + r()*50,
     sess:seedDay ? {step:WEEK[Math.floor(r()*5)], p:PROJECTS[Math.floor(r()*PROJECTS.length)]} : {step:day, p:project()}, sessAt:(day === 'mon' ? 150 : 190) + r()*50, rnd:r, pace:seedDay ? 1 : save.pace || 1, hard:seedDay ? 1 : Math.max(.8, 1 - save.wk*.05), castMix:[0,1,2].map(() => shuffle([0,1,2], r)),
     act:{}, prom:[], parcels:[], trust:seedDay ? Object.fromEntries(IDS.map(i => [i,2])) : wake(day), mem:seedDay ? {} : {...before1(day)?.mem}, kept:{}, score:0, streak:0, S:{c:[0,0],a:[0,0],r:[0,0],o:[0,0],d:[0,0]}, log:[], paid, xp:{}, rank0:rankAt(totalXp()), mode:'run', glow:{}, over:false, tips:{}};
   for (const id of IDS) { unbubble(id); mood(id, 'calm'); pips(id, G.trust[id]); }
@@ -401,7 +424,7 @@ function openSession() {
   el.innerHTML = `<div class="mhead"><div class="mw2"><div class="mt"><div><small>${esc(p.n)}</small><h2>${T.t}</h2></div><button class="ib" id="mP" aria-label="Pause"><svg viewBox="0 0 20 20"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg></button></div><div id="mRoom"></div></div></div><div class="mbody" id="mB"></div>`;
   el.hidden = false; el.scrollTop = 0; $('mP').onclick = pause; const room = $('mRoom'), B = $('mB');
   const lead = t => `<p class="lead">${t}</p>`, calmNote = '<p class="still">The clock has stopped. Take your time.</p>';
-  const talk = (m, line) => room.innerHTML = `<div class="guest">${ch(p.g, m, {bare:1})}<div class="theirs">${esc(line)}<small>${g.n}, ${g.d.toLowerCase()}</small></div></div>`;
+  const talk = (m, line) => room.innerHTML = `<div class="guest">${ch(p.g, m, {bare:1})}<div class="theirs">${esc(line)}<small>${g.n}, ${g.d.charAt(0).toLowerCase() + g.d.slice(1)}</small></div></div>`;
   const team = (ids, m, card) => room.innerHTML = `<div class="team">${ids.map((id, i) => `<div>${card ? `<span class="poker ${card[i] === '' ? '' : 'up'}">${card[i] === '' ? '' : card[i]}</span>` : ''}${ch(id, Array.isArray(m) ? m[i] : m, {bare:1})}<b>${PEOPLE[id].n}</b></div>`).join('')}</div>`;
   const done = (q, head, more, y) => {
     q = clamp(q, 0, 1); G.sessQ = q; mark('d', q, 3); if (G.day !== 'daily') { save.proj[step] = q; keep(); paintHealth(true); }
@@ -414,7 +437,7 @@ function openSession() {
       const D = p.discover, got = []; let n = 0; talk('calm', D.open);
       const choose = (a, f) => { const o = mix([0,1]); B.insertAdjacentHTML('beforeend', `<div class="opts">${o.map(k => `<button class="opt" data-i="${k}">${esc(a[k])}</button>`).join('')}</div>`); B.querySelectorAll('.opt').forEach(b => b.onclick = () => f(+b.dataset.i)); };
       const learned = () => got.length ? `<div class="notes"><b>What you know</b>${got.map(t => `<p class="on">${esc(t)}</p>`).join('')}</div>` : '';
-      const question = () => { el.scrollTop = 0; B.innerHTML = `${n ? '' : calmNote}${lead(n ? `Question ${n + 1} of 3` : `${g.n} wants a feature. Find out why. What do you ask?`)}`;
+      const question = () => { el.scrollTop = 0; B.innerHTML = `${n ? '' : calmNote}${lead(n ? `Question ${n + 1} of 3` : `Find out what is behind ${g.n}'s request. What do you ask?`)}`;
         choose(D.ask[n].map(q => q[0]), k => { const q = D.ask[n][k]; n++; el.scrollTop = 0; talk(k ? 'wait' : 'joy', q[1]); if (!k) got.push(q[2]); Snd.fx(k ? 'meh' : 'good', n*2);
           B.innerHTML = `<div class="mine" style="max-width:100%;margin:0">${esc(q[0])}</div>${k ? '<p class="still nil">You learned nothing new. Ask about something that really happened.</p>' : `<div class="notes"><b>You learned</b><p class="on">${esc(q[2])}</p></div>`}<button class="cta" id="mNx">${n < 3 ? 'Next question' : `Decide what ${g.n} needs`}</button>`;
           $('mNx').onclick = () => { Snd.fx('tap'); n < 3 ? question() : decide(); }; }); };

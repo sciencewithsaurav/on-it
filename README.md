@@ -41,13 +41,14 @@ Open `index.html` in a browser. There is nothing to build or install. Progress i
 | `types.js` | The PM type test, the 11 types and how each one is drawn |
 | `dilemmas.js` | The forty daily dilemmas |
 | `habits.js` | The eight project habits and the situations that teach them |
-| `projects.js` | The four weekly projects and their sessions |
+| `situations.js` | 100 more situations, 30 more problems, and the project questions for weeks 5 to 12 |
+| `projects.js` | The twelve weekly projects and their sessions |
 | `config.js` | The address and public key of the online database |
 | `database/setup.sql` | The database: votes, team weeks and anonymous counts |
 | `game.js` | Game logic, characters and sound |
 | `preview.png` | The picture that shows when the link is shared |
 
-To change the wording or add situations, edit `content.js`, `types.js`, `dilemmas.js` and `projects.js`.
+To change the wording or add situations, edit `content.js`, `situations.js`, `types.js`, `dilemmas.js` and `projects.js`.
 
 ## Votes, teams and counts
 
