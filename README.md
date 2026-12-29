@@ -35,7 +35,8 @@ Open `index.html` in a browser. There is nothing to build or install. Progress i
 
 | File | What is in it |
 |---|---|
-| `index.html` | Page layout and styles |
+| `index.html` | Page structure |
+| `style.css` | How every screen looks |
 | `content.js` | Situations, skills, announcements, career levels and day settings |
 | `types.js` | The PM type test, the 11 types and how each one is drawn |
 | `dilemmas.js` | The forty daily dilemmas |
