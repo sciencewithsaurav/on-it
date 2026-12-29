@@ -20,9 +20,11 @@ const keep = () => { try { localStorage.setItem('onit.v1', JSON.stringify(save))
 const CH_CSS = `.ch .md{display:none}.m-calm .f-calm,.m-wait .f-wait,.m-mad .f-mad,.m-joy .f-joy{display:inline}
 .ch .arm,.ch .night{display:none}.m-wait .arm,.m-mad .arm{display:inline}.m-out .night{display:inline}.m-out .f-wait{display:inline}
 .ch .brow{transform-box:fill-box;transform-origin:center}.m-mad .bl{transform:translate(2px,4px) rotate(20deg)}.m-mad .br{transform:translate(-2px,4px) rotate(-20deg)}.m-joy .brow{transform:translateY(-4px)}.m-wait .bl{transform:translateY(-3px)}`;
-const ANIM = `.ch .eye{transform-box:fill-box;transform-origin:center;animation:blink 4.2s infinite;animation-delay:var(--b,0s)}@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
-.ch .arm{transform-box:fill-box;transform-origin:15% 100%;animation:wave .7s ease-in-out infinite alternate}.m-mad .arm{animation-duration:.22s}@keyframes wave{0%{transform:rotate(-9deg)}100%{transform:rotate(12deg)}}
-.sheet .bod,.scene .bod{animation:breathe 3.4s ease-in-out infinite;animation-delay:var(--b,0s)}@keyframes breathe{50%{transform:translateY(1.6px)}}.m-joy .bod{animation:hop .34s ease-out 3}@keyframes hop{50%{transform:translateY(-9px)}}`;
+// arms and bodies move through a variable, not through an animated transform. Browsers would put that on a layer of its own, and on some laptops the arm then escaped its frame
+const ANIM = `@property --turn{syntax:'<angle>';inherits:false;initial-value:0deg}@property --lift{syntax:'<length>';inherits:false;initial-value:0px}
+.ch .eye{transform-box:fill-box;transform-origin:center;animation:blink 4.2s infinite;animation-delay:var(--b,0s)}@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+.ch .arm{transform-box:fill-box;transform-origin:15% 100%;transform:rotate(var(--turn));animation:wave .7s ease-in-out infinite alternate}.m-mad .arm{animation-duration:.22s}@keyframes wave{0%{--turn:-9deg}100%{--turn:12deg}}
+.ch .bod{transform:translateY(var(--lift))}.sheet .bod,.scene .bod{animation:breathe 3.4s ease-in-out infinite;animation-delay:var(--b,0s)}@keyframes breathe{50%{--lift:1.6px}}.m-joy .bod{animation:lift .34s ease-out 3}@keyframes lift{50%{--lift:-9px}}@keyframes hop{50%{transform:translateY(-9px)}}`;
 { const st = document.createElement('style'); st.textContent = CH_CSS + ANIM; document.head.append(st); }
 
 const puff = (list, f) => list.map(([x,y,r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`).join('');
@@ -108,7 +110,7 @@ function ch(id, mood = 'calm', o = {}) {
   const L = LOOK[id], k = 'c' + (++uid), beard = L.beard || '';
   return `<svg xmlns="http://www.w3.org/2000/svg" class="ch m-${mood}" viewBox="0 0 200 150" ${o.size || ''} preserveAspectRatio="${o.fit || 'xMidYMax slice'}" style="--b:${-IDS.indexOf(id)*.7}s" aria-hidden="true">${o.solo ? `<style>${CH_CSS}</style>` : ''}
 ${o.bare ? '' : `<path d="M-200 -300h600v450h-600z" fill="${L.room}"/><path d="M-200 118h600v40h-600z" fill="${L.floor}"/>${L.prop}`}
-<g class="bod">${L.back}<g class="arm"><path d="M144 146C160 138 166 124 164 106" stroke="${L.top}" stroke-width="19" fill="none" stroke-linecap="round"/><circle cx="164" cy="96" r="11.500" fill="${L.skin}"/><path d="M158 90l-3-11M164 87v-12M170 89l4-10" stroke="${L.skin}" stroke-width="6" stroke-linecap="round"/></g>
+<g class="bod">${L.back}<g class="arm"><path d="M147 135C160 130 166 120 164 106" stroke="${L.top}" stroke-width="19" fill="none" stroke-linecap="round"/><circle cx="164" cy="96" r="11.500" fill="${L.skin}"/><path d="M158 90l-3-11M164 87v-12M170 89l4-10" stroke="${L.skin}" stroke-width="6" stroke-linecap="round"/></g>
 <path d="M46 156c0-32 20-40 42-43h24c22 3 42 11 42 43z" fill="${L.top}"/><path d="M112 113c22 3 42 11 42 43h-28c4-16-2-32-14-43z" fill="${L.topD}"/>
 <path d="M89 94h22v19c-4 8-18 8-22 0z" fill="${L.dark}"/>
 <circle cx="76" cy="82" r="6.500" fill="${L.skin}"/><circle cx="124" cy="82" r="6.500" fill="${L.dark}"/>
