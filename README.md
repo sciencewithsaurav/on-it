@@ -56,11 +56,15 @@ To change the wording or add situations, edit `content.js`, `situations.js`, `ty
 
 ## Votes, teams and counts
 
-These use a small [Supabase](https://supabase.com) database. The website can only call the functions in `database/setup.sql`, which return totals, and the names and scores on the leaderboards, and never one person's answers. Each browser gets a random number so that one player gets one vote, and a different one for the leaderboards, so that a name never sits next to votes, test results or team scores. Plays, returns and shares are counted as daily totals without names, and browsers that ask not to be tracked are not counted.
+These use a small [Supabase](https://supabase.com) database. The website can only call the functions in `database/setup.sql`, which return totals, and the names and scores on the leaderboards, and never one person's answers. Each browser gets a random number so that one player gets one vote, and a different one for the leaderboards, so that a name never sits next to votes, test results or team scores. Plays, returns and shares are counted as daily totals without names, together with the country, the kind of device and website, the time of day and how long people stay, and browsers that ask not to be tracked are not counted.
 
 To run your own copy, create a Supabase project, run `database/setup.sql` in its SQL editor, and put the project's address and publishable key in `config.js`. With an empty address, the game runs without votes, leaderboards and teams.
 
 The leaderboards for the daily shift and the boss of the week count each player's first try. Players appear under the name they chose, and can change it on the You tab or take their scores off again. Scores are worked out in the browser, so treat the boards as fun and not as proof.
+
+## The Numbers page
+
+`#numbers` at the end of the website's address opens a page with all totals: visits, how far new players get, time in the game, busiest hours, countries, devices, where people come from, and the messages that go wrong most. Anyone with the address can see it. The goals on it are a starting point: change them in `STEPS5` in `game.js`. Opening this page doesn't count as a visit.
 
 ## Names
 

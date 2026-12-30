@@ -41,6 +41,9 @@ alter table onit.blocked enable row level security;
 create or replace function onit.bump(e text) returns void language sql set search_path = '' as $$
   insert into onit.counts as c (event, n) values (e, 1) on conflict (day, event) do update set n = c.n + 1 $$;
 
+create or replace function onit.bump(e text, k integer) returns void language sql set search_path = '' as $$
+  insert into onit.counts as c (event, n) values (e, k) on conflict (day, event) do update set n = c.n + excluded.n $$;
+
 create or replace function onit.tally(d text) returns json language sql stable set search_path = '' as $$
   select json_build_array(count(*) filter (where choice = 0), count(*) filter (where choice = 1), count(*) filter (where choice = 2))
   from onit.votes where dilemma = d $$;
@@ -63,7 +66,33 @@ end $$;
 create or replace function public.onit_hit(e text) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
-  if e in ('new','open','first_done','returned','week_later','day_done','week_done','share','link_open','habit_tried','type_start','type_done','type_play','named') then perform onit.bump(e); end if;
+  if e in ('new','open','first_done','returned','week_later','day_done','week_done','share','link_open','habit_tried','type_start','type_done','type_play','named','first_answer','stay_1','stay_2','stay_5','stay_10','stay_20') then perform onit.bump(e); end if;
+end $$;
+
+-- one visit per person and day. Each detail is a total of its own, so nothing links them to each other or to a person:
+-- d: device, s: what kind of site they came from, w and h: weekday and two-hour block on their own clock, f: first visit ever.
+-- The country is worked out by the host from the internet address. The address itself is not stored.
+create or replace function public.onit_open(d text, s text, w integer, h integer, f boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+declare c text;
+begin
+  if d is null or s is null or w is null or h is null or d not in ('phone','tablet','computer') or w not between 1 and 7 or h not between 0 and 11
+    or s not in ('friend','linkedin','whatsapp','social','search','github','mail','ai','direct','other') then return; end if;
+  begin c := upper(nullif(current_setting('request.headers', true), '')::json ->> 'cf-ipcountry'); exception when others then c := null; end;
+  perform onit.bump('open'); if f then perform onit.bump('new'); end if;
+  perform onit.bump('d:' || d); perform onit.bump('s:' || s); perform onit.bump('t:' || w || '-' || h);
+  perform onit.bump('c:' || case when c ~ '^[A-Z]{2}$' and c not in ('XX','T1') then c else '??' end);
+end $$;
+
+-- a finished day. d: which one, l: lost, m: the numbers of the messages in content.js, r: how each went (2 strong, 1 half right, 0 poor, -1 not answered)
+create or replace function public.onit_day(d text, l boolean, m integer[], r integer[]) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if d is null or l is null or m is null or r is null or d not in ('mon','tue','wed','thu','fri','daily') or cardinality(m) <> cardinality(r) or cardinality(m) > 20
+    or exists (select 1 from unnest(m) x where x is null or x not between 0 and 499) or exists (select 1 from unnest(r) x where x is null or x not between -1 and 2) then return; end if;
+  perform onit.bump('day_done'); perform onit.bump('f:' || d); if l then perform onit.bump('l:' || d); end if;
+  perform onit.bump('a:' || q, k::integer) from (select x as q, count(*) as k from unnest(r) x group by x) a;
+  perform onit.bump('m:' || i || ':' || case when q = 2 then 1 else 0 end, count(*)::integer) from unnest(m, r) as z(i, q) group by i, case when q = 2 then 1 else 0 end;
 end $$;
 
 -- the latest PM type of each player; answers with [how many share this type, how many have taken the test]
@@ -210,15 +239,23 @@ language sql stable security definer set search_path = '' as $$
 create or replace function public.onit_team_leave(t text, p uuid) returns void
 language sql security definer set search_path = '' as $$ delete from onit.members where team = t and player = p $$;
 
+-- every total as [last 7 days, last 30 days, all, the 7 days before, the 30 days before], plus
+-- _days: [day, visits, new players] for the last half year, _hard: [message, answers, strong ones] for the messages that go wrong most, and _since: the first day
 create or replace function public.onit_numbers() returns json
 language sql stable security definer set search_path = '' as $$
-  select coalesce(json_object_agg(event, json_build_array(week, month, total)), '{}') from (
-    select event, coalesce(sum(n) filter (where day > current_date - 7), 0) as week,
-      coalesce(sum(n) filter (where day > current_date - 30), 0) as month, sum(n) as total
-    from onit.counts group by event) x $$;
+  with c as (select day, event, n from onit.counts where event not like 'before-reset-%'),
+    t as (select event, json_build_array(coalesce(sum(n) filter (where day > current_date - 7), 0), coalesce(sum(n) filter (where day > current_date - 30), 0), sum(n),
+        coalesce(sum(n) filter (where day > current_date - 14 and day <= current_date - 7), 0), coalesce(sum(n) filter (where day > current_date - 60 and day <= current_date - 30), 0)) as v
+      from c where event not like 'm:%' group by event),
+    h as (select split_part(event, ':', 2)::integer as m, sum(n) as k, coalesce(sum(n) filter (where event like '%:1'), 0) as s from c where event like 'm:%' group by 1)
+  select (coalesce((select jsonb_object_agg(event, v) from t), '{}') || jsonb_build_object(
+    '_days', coalesce((select jsonb_agg(jsonb_build_array(day, o, f) order by day) from (select day, coalesce(sum(n) filter (where event = 'open'), 0) as o, coalesce(sum(n) filter (where event = 'new'), 0) as f
+      from c where event in ('open','new') and day > current_date - 182 group by day) x), '[]'),
+    '_hard', coalesce((select jsonb_agg(jsonb_build_array(m, k, s) order by s::numeric/k, k desc) from (select * from h where k >= 5 and s < k order by s::numeric/k, k desc limit 5) y), '[]'),
+    '_since', (select min(day) from c)))::json $$;
 
 do $$ declare f text; begin
-  foreach f in array array['onit_vote(text,uuid,integer)','onit_hit(text)','onit_type(uuid,text)','onit_team_new(uuid)','onit_team_join(text,uuid)',
+  foreach f in array array['onit_vote(text,uuid,integer)','onit_hit(text)','onit_open(text,text,integer,integer,boolean)','onit_day(text,boolean,integer[],integer[])','onit_type(uuid,text)','onit_team_new(uuid)','onit_team_join(text,uuid)',
     'onit_board(text,uuid)','onit_score(text,uuid,text,integer,integer)','onit_board_name(uuid,text)','onit_board_leave(uuid)',
     'onit_team_put(text,uuid,jsonb,jsonb)','onit_team_get(text)','onit_team_leave(text,uuid)','onit_numbers()'] loop
     execute format('revoke all on function public.%s from public, authenticated', f);

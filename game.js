@@ -273,7 +273,7 @@ function draw(list, key, n, ok = () => true) { const all = shuffle(list.map((_, 
 // the first four calls of a new player's first Monday, so that everyone meets Pickle at its worst
 const FIRST = ['first', 'Can I say yes?', 'How fast is fast?', 'are we launching on Friday?'];
 const nextDoor = id => IDS[IDS.indexOf(id) ^ 1]; // the tower has two windows on each floor
-function begin(day, code) { held = null; const left = liveNow(day);
+function begin(day, code) { held = null; Net.visit(); const left = liveNow(day);
   // starting over takes back what the unfinished run earned. A first try at the daily shift ends with the points it has
   if (left) { for (const c in left.xp) save.xp[c] = Math.max(0, (save.xp[c] || 0) - left.xp[c]); if (left.counts) Rank.first('d', left.score); } save[slot(day)] = null;
   const first = day === 'mon' && fresh(), key = day === 'daily' ? (code || dayKey()) : `${save.wk}-${day}`, ran = save.runs[key], counts = Net.on && key === dayKey() && !ran && !Rank.mine('d');
@@ -304,7 +304,7 @@ function begin(day, code) { held = null; const left = liveNow(day);
     queue = queue.slice(0, Math.max(1, D.msgs - add.length)); save.used = [...save.used, ...queue]; keep(); queue.splice(first ? 2 : 1, 0, ...add);
     paid = due(day).filter(p => save.plan[p[0]] === 1).map((p, k) => ({h:p[0], at:95 + k*190}));
   }
-  G = {day, code:seedDay, tw, wk:save.wk, key, counts, first, again, jit:seedDay ? Array.from({length:60}, r) : null, worth:!ran ? 1 : ran === 'lost' ? .5 : .2, D, t:0, rate:540/D.dur, queue, order:queue.map(() => shuffle([0,1,2], r)), qi:0, gap:.7, every:D.dur*.72/D.msgs,
+  G = {day, code:seedDay, told:[], tw, wk:save.wk, key, counts, first, again, jit:seedDay ? Array.from({length:60}, r) : null, worth:!ran ? 1 : ran === 'lost' ? .5 : .2, D, t:0, rate:540/D.dur, queue, order:queue.map(() => shuffle([0,1,2], r)), qi:0, gap:.7, every:D.dur*.72/D.msgs,
     par:seedDay ? shuffle(ORPHANS, r).slice(0, D.par) : draw(ORPHANS, 'drops', D.par), pi:0, pgap:D.par ? D.dur*.16 : 1e9, pevery:D.dur*.62/Math.max(1, D.par),
     cast:!D.cast ? null : seedDay ? shuffle(CASTS, r)[0] : draw(CASTS, 'casts', 1, c => !c.w1 || !save.wk)[0], castAt:350 + r()*50,
     sess:seedDay ? {step:WEEK[Math.floor(r()*5)], p:PROJECTS[Math.floor(r()*PROJECTS.length)]} : {step:day, p:project()}, sessAt:(day === 'mon' ? 150 : 190) + r()*50, rnd:r, pace:seedDay ? 1 : save.pace || 1, hard:seedDay ? 1 : Math.max(.8, 1 - save.wk*.05), castMix:[0,1,2].map(() => shuffle([0,1,2], r)),
@@ -323,7 +323,7 @@ function enter() {
 /* a shift survives a closed tab: it is written down after every step, and can be carried on later */
 function snap() {
   if (!G || G.over || screen !== 'play') return; const o = {}, par = G.parcels.map(p => [p.n, p.own, p.job]), gone = G.par.slice(0, G.pi).filter(p => !par.some(q => q[0] === p[0]));
-  for (const k of ['day','code','tw','wk','jit','key','counts','first','again','worth','t','queue','order','qi','gap','every','pgap','pevery','cast','castAt','castMix','castSent','sessAt','sessQ','pace','hard','trust','mem','kept','score','streak','S','log','paid','xp','rank0','tips']) o[k] = G[k];
+  for (const k of ['day','code','told','tw','wk','jit','key','counts','first','again','worth','t','queue','order','qi','gap','every','pgap','pevery','cast','castAt','castMix','castSent','sessAt','sessQ','pace','hard','trust','mem','kept','score','streak','S','log','paid','xp','rank0','tips']) o[k] = G[k];
   save[slot(G.day)] = {...o, par:[...gone, ...par, ...G.par.slice(G.pi)], pi:gone.length, sess:[G.sess.step, PROJECTS.indexOf(G.sess.p)],
     act:Object.entries(G.act).map(([id, a]) => ({...a, id, m:MESSAGES.indexOf(a.m), due:0})), prom:G.prom.map(({id, n, due, start, work, done, moved}) => ({id, n, due, start, work, done, moved}))}; keep();
 }
@@ -331,7 +331,7 @@ function slot(day) { return day === 'daily' ? 'liveD' : 'live'; }
 function liveNow(day = 'mon') { const L = save[slot(day)]; return L && (day === 'daily' ? L.code === dayKey() : L.wk === save.wk) ? L : null; }
 function carryOn(day) {
   const L = liveNow(day); if (!L) return home(); const {act, prom, sess, ...o} = L, D = DAYS[L.day];
-  G = {...o, D, rate:540/D.dur, sess:{step:sess[0], p:PROJECTS[sess[1]]}, sessDone:L.sessQ !== undefined, castDone:!!L.castSent, rnd:Math.random, act:{}, prom:[], parcels:[], glow:{}, over:false, mode:'run'}; enter();
+  G = {told:[], ...o, D, rate:540/D.dur, sess:{step:sess[0], p:PROJECTS[sess[1]]}, sessDone:L.sessQ !== undefined, castDone:!!L.castSent, rnd:Math.random, act:{}, prom:[], parcels:[], glow:{}, over:false, mode:'run'}; enter();
   for (const a of act) call(a.id, {...a, m:MESSAGES[a.m]});
   for (const p of prom) { addPromise(p.id, p.n, p.due, p.work/1.4); const q = G.prom[G.prom.length - 1]; Object.assign(q, p); q.h.firstChild.style.transform = `scaleX(${Math.min(1, q.done/q.work)})`; if (q.moved) { const b = q.el.querySelector('.mv'); b.disabled = true; b.textContent = 'Moved once'; } }
   doJob(null, false); toast(`Carrying on from ${clock(Math.floor(G.t/5)*5)}.`, 'good');
@@ -363,7 +363,7 @@ function call(id, a) { G.act[id] = a; bubble(id, a.ack ? '\u2026' : a.m.u ? '!' 
 // what a screen reader should hear
 const say = t => { $('say').textContent = t; };
 // keeps the ones that went wrong for another day, and lets go of the ones that went right
-function learn(m, q) { if (m.plan) return; const text = m.m; save.redo = save.redo.filter(e => e.m !== text); if (q <= 0 && !G.code) save.redo = [...save.redo.slice(-11), {m:text, key:G.key, q}];
+function learn(m, q) { G.told.push([MESSAGES.findIndex(x => x.m === m.m && !x.first), q]); if (q >= 0) Net.once('first_answer'); if (m.plan) return; const text = m.m; save.redo = save.redo.filter(e => e.m !== text); if (q <= 0 && !G.code) save.redo = [...save.redo.slice(-11), {m:text, key:G.key, q}];
   save.acc = (save.acc + Math.max(0, q)).slice(-30); const k = CAPS[m.cap].k, s = save.aim[k] || [0,0]; save.aim[k] = [s[0]*.85 + Math.max(0, q)/2, s[1]*.85 + 1]; }
 function miss(id) {
   const a = G.act[id]; delete G.act[id]; if (a.m.plan) fillLine(a.m, -1); mark('r', 0); if (a.ack) mark('a', 0); unbubble(id); lose(); learn(a.m, -1); trust(id, a.ack ? -3 : -2); if (G.tw === 'floor') trust(nextDoor(id), -1); glow(id, 'mad'); Snd.fx('bad'); idleLabel(id);
@@ -612,7 +612,7 @@ function persona(P, S, e, need = 2) {
 }
 let R0 = null;
 function finish(early) {
-  G.over = true; closeAll(); G.mode = 'over'; save[slot(G.day)] = null; save.runs[G.key] = early && save.runs[G.key] !== 1 ? 'lost' : 1; played(); Net.once('first_done'); Net.hit('day_done'); Snd.music(0); Snd.fx(early ? 'crash' : 'end'); if (early) jolt(); else if (IDS.every(i => G.trust[i] > 0)) burst(stage.clientWidth/2, stage.clientHeight*.3, 120, PARTY, 1.5);
+  G.over = true; closeAll(); G.mode = 'over'; save[slot(G.day)] = null; save.runs[G.key] = early && save.runs[G.key] !== 1 ? 'lost' : 1; played(); Net.once('first_done'); Net.day(G.day, early, G.told); Snd.music(0); Snd.fx(early ? 'crash' : 'end'); if (early) jolt(); else if (IDS.every(i => G.trust[i] > 0)) burst(stage.clientWidth/2, stage.clientHeight*.3, 120, PARTY, 1.5);
   const first = fresh(); if (first) unlocked = true;
   const day = G.day, was = day !== 'daily' && save.week[day], better = !was || (was.early && !early) || (!!was.early === early && G.score >= was.score);
   const res = {first, ev:signs(G.log), still:better ? 0 : was.score, day, code:G.code, name:G.D.n, early, score:G.score, trust:{...G.trust}, S:G.S, log:G.log, xp:G.xp, rank0:G.rank0, sess:G.sessQ === undefined ? null : {step:G.sess.step, q:G.sessQ, n:G.sess.p.n}};
@@ -744,18 +744,28 @@ const Net = (() => {
   }
   const hit = e => { if (on && kept && !quiet) call('hit', {e}); };
   // the share of new players who come back only makes sense for players counted as new
-  const once = (e, k = e) => { if (save.hits[k] || (!save.hits.new && ['first_done','returned','week_later'].includes(e))) return; save.hits[k] = 1; keep(); hit(e); };
+  const once = (e, k = e) => { if (save.hits[k] || (!save.hits.new && ['first_answer','first_done','returned','week_later'].includes(e))) return; save.hits[k] = 1; keep(); hit(e); };
   // two random numbers for this browser. me: votes, PM types and teams. seat: leaderboards, the only place with a name, so the two can't be linked
   const uuid = () => { const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128; const h = [...b].map(x => x.toString(16).padStart(2, '0')).join(''); return `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`; };
   const me = () => { if (!save.id) { save.id = uuid(); keep(); } return save.id; };
   // scores from before this number existed were made with other rules, so everyone gets a fresh first try
   if (on && !save.bid) { save.lb = {}; save.bid = uuid(); keep(); }
   const seat = () => save.bid;
+  // the kind of device, the kind of website they came from, and the time on their own clock. Each becomes a total of its own
+  const device = () => !matchMedia('(pointer:coarse)').matches ? 'computer' : Math.min(window.screen.width, window.screen.height) >= 600 ? 'tablet' : 'phone';
+  const FROM = [['linkedin', /linkedin|lnkd/], ['whatsapp', /whatsapp|wa\.me/], ['ai', /chatgpt|openai|claude\.ai|perplexity|gemini\./], ['mail', /mail|outlook|slack|teams\./], ['social', /facebook|instagram|threads|twitter|^t\.co$|^x\.com$|reddit|youtube|telegram|^t\.me$|fban|fbav/], ['github', /github/], ['search', /google\.|bing\.|duckduckgo|yahoo\.|ecosia|brave\.|baidu|yandex/]];
+  function source() { if (/^#(beat|type-|dilemma-|team-|boss|ranks)/.test(location.hash)) return 'friend'; let h = ''; try { h = new URLSearchParams(location.search).get('utm_source') || new URL(document.referrer).hostname; } catch (e) {} h = h.toLowerCase(); if (h === location.hostname) h = '';
+    return FROM.find(f => f[1].test(h))?.[0] || (h ? 'other' : FROM.find(f => /linkedin|whatsapp|social/.test(f[0]) && f[1].test((navigator.userAgent.match(/LinkedInApp|WhatsApp|Instagram|FBAN|FBAV/i) || [''])[0].toLowerCase()))?.[0] || 'direct'); }
+  // looking at the numbers is not a visit
   function visit() {
-    if (!on) return; const t = dayKey(), at = k => Date.UTC(+k.slice(0,4), +k.slice(4,6) - 1, +k.slice(6)); if (!save.first) { save.first = t; keep(); if (fresh()) once('new'); }
-    if (save.hits.open !== t) { save.hits.open = t; keep(); hit('open'); } const age = (at(t) - at(save.first))/864e5; if (age >= 1) once('returned'); if (age >= 7) once('week_later');
+    if (!on || location.hash === '#numbers') return; const t = dayKey(), now = new Date(), at = k => Date.UTC(+k.slice(0,4), +k.slice(4,6) - 1, +k.slice(6)), f = !save.first && fresh(); if (save.hits.v !== 2) save.hits = {...save.hits, v:2, open:0, new:0}; if (!save.first) save.first = t; if (f) save.hits.new = 1;
+    if (save.hits.open !== t) { save.hits.open = t; if (kept && !quiet) call('open', {d:device(), s:source(), w:(now.getDay() + 6) % 7 + 1, h:Math.floor(now.getHours()/2), f}); } keep(); const age = (at(t) - at(save.first))/864e5; if (age >= 1) once('returned'); if (age >= 7) once('week_later'); stay();
   }
-  return {on, kept, call, hit, once, me, seat, visit};
+  // how long a visit lasts, in steps. Only time with the game in view and somebody touching it
+  let alive = Date.now(), timing = false; for (const e of ['pointerdown','pointermove','keydown','wheel','touchmove']) addEventListener(e, () => alive = Date.now(), {passive:true, capture:true});
+  function stay() { if (timing || !kept || quiet) return; timing = true; setInterval(() => { if (document.hidden || Date.now() - alive > 12e4) return; try { const t = dayKey(), [d, s] = (localStorage.getItem('onit.stay') || '').split('|'), was = d === t ? +s || 0 : 0; localStorage.setItem('onit.stay', `${t}|${was + 10}`); for (const m of [1,2,5,10,20]) if (was < m*60 && was + 10 >= m*60) hit('stay_' + m); } catch (e) {} }, 1e4); }
+  const day = (d, l, a) => { if (on && kept && !quiet) call('day', {d, l, m:a.map(x => x[0]), r:a.map(x => x[1])}); };
+  return {on, kept, call, hit, once, me, seat, visit, day};
 })();
 
 /* ---------- your name, which shows on the leaderboards. Website only ---------- */
@@ -927,12 +937,88 @@ async function teamPage(code) {
 const inviteText = () => `Our team is playing On it this week. Five minutes a day, and the team page only shows totals, no names.\nJoin here: ${teamLink()}`;
 async function invite() { Net.hit('share'); if (navigator.share) { navigator.share({text:inviteText()}).catch(() => {}); return; } copyText(inviteText(), $('tShare'), 'Invite your team'); }
 
-/* ---------- the numbers page, at #numbers: totals only ---------- */
-const COUNTED = [['new','New players'],['link_open','Arrived from a shared link'],['first_done','Finished their first day'],['returned','Came back on another day'],['week_later','Still playing a week later'],['share','Times someone shared'],['type_done','PM type tests finished'],['type_play','Played on after the test'],['named','Gave a name'],['dilemma','Dilemmas answered'],['score_daily','Daily shifts on the leaderboard'],['score_boss','Boss rounds on the leaderboard'],['day_done','Days finished'],['week_done','Weeks finished'],['habit_tried','Habits tried at work'],['team_new','Teams started'],['team_join','People who joined a team'],['open','Daily visits']];
+/* ---------- the numbers page, at #numbers: anonymous totals, drawn ---------- */
+const COUNTED = [['open','Visits'],['new','New players'],['link_open','Opened a shared link'],['named','Gave a name'],['first_answer','Answered a first message'],['first_done','Finished a first day'],['returned','Came back on another day'],['week_later','Still playing a week later'],['day_done','Days played'],['week_done','Weeks finished'],['dilemma','Dilemmas answered'],['type_done','PM type tests finished'],['type_play','Played on after the test'],['score_daily','Daily shifts on the leaderboard'],['score_boss','Boss rounds on the leaderboard'],['team_new','Teams started'],['team_join','People who joined a team'],['habit_tried','Habits tried at work'],['share','Times someone shared']];
+// the goals are a starting point, not a rule of the trade: change them here
+const STEPS5 = [['new','Opened the game'],['first_answer','Answered a message', 80],['first_done','Finished a day', 50],['returned','Came back another day', 25],['week_later','Still here after a week', 10]];
+const SITE = {friend:'A link from a player', linkedin:'LinkedIn', whatsapp:'WhatsApp', social:'Other social apps', search:'Search', github:'GitHub', mail:'Mail and work chat', ai:'AI assistants', direct:'Direct or unknown', other:'Other websites'};
+const GEAR = {phone:'Phone', computer:'Computer', tablet:'Tablet'}, WD = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const land = (() => { let N; try { N = new Intl.DisplayNames(['en'], {type:'region'}); } catch (e) {} return c => { try { return c === '??' ? 'Unknown' : N?.of(c) || c; } catch (e) { return c; } }; })();
+const flag = c => c === '??' ? '' : [...c].map(z => String.fromCodePoint(127397 + z.charCodeAt())).join('');
+const hour = h => h % 24 === 0 ? 'midnight' : h === 12 ? 'noon' : h < 12 ? `${h} am` : `${h - 12} pm`;
+let nxAt = 0, nxR, nxT;
 async function numbers() {
-  more('The numbers', '<p class="src">Loading</p>'); const r = await Net.call('numbers'); if (screen !== 'more') return; const n = (k, i) => r?.[k]?.[i] || 0, pc = k => n('new', 2) ? Math.round(100*n(k, 2)/n('new', 2)) + '%' : 'none yet';
-  more('The numbers', !r ? `<p class="versus">${Net.on ? "The numbers didn't load. Try again in a minute." : 'The numbers live on the public website.'}</p>` : `<p class="intro2">Anonymous totals from the website. Nobody's name, address or answers are here.</p><section><div class="bars">${[['first_done','New players who finish a day'],['returned','New players who come back'],['week_later','Still playing after a week']].map(([k, t]) => `<div><span>${t}</span><span>${pc(k)}</span><i style="--w:${n('new', 2) ? Math.min(100, 100*n(k, 2)/n('new', 2)) : 0}%"></i></div>`).join('')}</div></section><section class="panel"><table class="nums"><tr><th></th><th>7 days</th><th>30 days</th><th>All</th></tr>${COUNTED.map(([k, t]) => `<tr><td>${t}</td>${[0,1,2].map(i => `<td>${n(k, i).toLocaleString('en-US')}</td>`).join('')}</tr>`).join('')}</table></section>`);
+  show('more'); $('more').scrollTop = 0; paintNumbers(nxR); clearInterval(nxT); if (!Net.on) return paintNumbers(null);
+  const get = async () => { const r = await Net.call('numbers'); if (screen !== 'more' || !$('nxB')) return clearInterval(nxT); if (r || !nxR) { nxR = r || undefined; const y = $('more').scrollTop; paintNumbers(r || null); $('more').scrollTop = y; } };
+  await get(); nxT = setInterval(() => { if (!document.hidden) get(); }, 6e4);
 }
+// lets a finger, a mouse or the arrow keys read a chart: the mark lights up, and its values show in the line above
+function probe(el, marks, out, text) { if (!el) return; const M = [...el.querySelectorAll(marks)], rest = out.innerHTML; let at = -1; el.tabIndex = 0;
+  const set = i => { if (i === at) return; M[at]?.classList.remove('hot'); at = i; if (i < 0) { out.innerHTML = rest; return; } M[i].classList.add('hot'); out.textContent = text(i); };
+  const near = e => { let b = -1, d = 1e9; M.forEach((m, i) => { const r = m.getBoundingClientRect(), x = Math.max(r.left - e.clientX, 0, e.clientX - r.right), y = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom), q = x*x + y*y; if (q < d) { d = q; b = i; } }); set(b); };
+  el.onpointermove = near; el.onpointerdown = near; el.onpointerleave = e => { if (e.pointerType === 'mouse') set(-1); }; el.onblur = () => set(-1);
+  el.onkeydown = e => { const k = {ArrowRight:1, ArrowLeft:-1, ArrowDown:+el.dataset.row || 1, ArrowUp:-(+el.dataset.row || 1)}[e.key]; if (k) { e.preventDefault(); e.stopPropagation(); set(clamp((at < 0 ? (k > 0 ? -k : M.length - k) : at) + k, 0, M.length - 1)); } };
+}
+function paintNumbers(r) {
+  const R = nxAt, n = (k, i = R) => r?.[k]?.[i] || 0, pct = (a, b) => b ? Math.round(100*a/b) : 0, sum = a => a.reduce((x, y) => x + y, 0), span = ['the last 7 days','the last 30 days','all time'][R], was = R < 2 ? R + 3 : -1;
+  const part = (p, i = R) => Object.keys(r || {}).filter(k => k.startsWith(p + ':')).map(k => [k.slice(2), n(k, i)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+  const day = d => new Date(d + 'T00:00:00Z'), nice = (d, o = {weekday:'short', day:'numeric', month:'short'}) => day(d).toLocaleDateString('en-GB', {...o, timeZone:'UTC'}), plural = (k, w) => `${num(k)} ${w}${k === 1 ? '' : 's'}`;
+  const card = (h, note, b, c = '') => `<section class="panel nc ${c}"><div><h3>${h}</h3>${note ? `<p class="nn">${note}</p>` : ''}</div>${b}</section>`;
+  const rows = (L, f = x => x) => { const m = Math.max(1, ...L.map(x => x[1])); return `<div class="hb">${L.map(([t, v, s]) => `<div><span>${t}${s ? `<small>${s}</small>` : ''}</span><i style="--w:${100*v/m}%"></i><b>${f(num(v))}</b></div>`).join('')}</div>`; };
+  const head = `<header><button class="ib" id="mX" aria-label="Back to the tower">${BACK}</button><div class="seg s3" role="group" aria-label="Period">${['7 days','30 days','All time'].map((t, i) => `<button data-r="${i}" aria-pressed="${i === R}">${t}</button>`).join('')}</div></header>`;
+  let B = '', V = [];
+  if (!r) B = `<h2>The numbers</h2><p class="versus">${r === undefined ? 'Loading' : Net.on ? "The numbers didn't load. Try again in a minute." : 'The numbers live on the public website.'}</p>${!Net.on ? `<a class="cta lk" href="${SHARE_URL}#numbers" target="_blank" rel="noopener">Open the website</a>` : ''}`;
+  else if (!n('open', 2)) B = `<h2>The numbers</h2><p class="intro2">Nobody has opened the game since the count started. The first visit shows up here within a minute.</p><button class="cta" id="nxS">Share the game</button>`;
+  else {
+    const vis = n('open'), fresh1 = n('new'), base = sum(part('d').map(x => x[1])) || 0, enough = fresh1 >= 20;
+    // one chip per tile: up or down, and by how much
+    const before = was > 0 && n('open', was) > 0, diff = k => { if (!before) return ''; const d = n(k) - n(k, was); return `<em class="${d > 0 ? 'up' : d < 0 ? 'down' : 'flat'}">${d > 0 ? '▲' : d < 0 ? '▼' : '='} ${num(Math.abs(d))}</em>`; };
+    const tile = (k, t) => `<div><small>${t}</small><b>${n(k) < 1e4 ? num(n(k)) : (n(k)/1e3).toFixed(1).replace('.0', '') + 'K'}</b>${diff(k)}</div>`;
+    // visits: a column a day, or a column a week once "all time" is long
+    const D = Object.fromEntries((r._days || []).map(d => [d[0], d])), today = new Date().toISOString().slice(0, 10), iso = d => new Date(d).toISOString().slice(0, 10), first = +day(Object.keys(D).sort()[0] || today), all = Math.round((+day(today) - first)/864e5) + 1, len = R === 0 ? 7 : R === 1 ? 30 : clamp(all, 7, 182), wk = len > 45;
+    for (let i = len - 1; i >= 0; i--) { const d = iso(+day(today) - i*864e5), x = D[d] || [d, 0, 0]; if (wk && V.length && (len - 1 - i) % 7) { const l = V[V.length - 1]; l[1] += x[1]; l[2] += x[2]; } else V.push([d, x[1], x[2]]); }
+    const top = Math.max(1, ...V.map(v => v[1])), big = V.reduce((a, b) => b[1] > a[1] ? b : a), lab = (v, i) => V.length <= 7 ? nice(v[0], {weekday:'short'}) : i === 0 || i === V.length - 1 || i === V.length >> 1 ? nice(v[0], {day:'numeric', month:'short'}) : '';
+    const cols = `<div class="vc ${V.length > 12 ? 'thin' : ''}" id="nxV" role="img" aria-label="${plural(vis, 'visit')} in ${span}. Most on ${nice(big[0])}, with ${big[1]}. The table below has every number.">${V.map((v, i) => `<div><u style="height:${100*v[1]/top}%">${V.length <= 7 && v[1] ? `<b>${num(v[1])}</b>` : ''}${v[2] ? `<i class="nw" style="flex:${v[2]}"></i>` : ''}${v[1] - v[2] > 0 ? `<i style="flex:${v[1] - v[2]}"></i>` : ''}</u><small>${lab(v, i)}</small></div>`).join('')}</div>`;
+    // the way of a new player, with a goal for each step
+    const way = STEPS5.map(([k, t, goal], i) => { const v = i ? Math.min(n(k), fresh1) : fresh1, p = pct(v, fresh1), st = !goal || !enough ? '' : p >= goal ? 'ok' : p >= goal*.7 ? 'near' : 'low';
+      return `<div class="${st}"><span>${t}${st ? `<em>${{ok:TICK + 'On target', near:DASH + 'Close', low:BANG + 'Below'}[st]}</em>` : ''}</span><b>${i ? p + '%' : num(v)}</b><i style="--w:${fresh1 ? p : 0}%">${goal ? `<u style="left:${goal}%"></u>` : ''}</i><small>${i ? `${num(v)} of ${num(fresh1)}` : 'New players'}${goal ? `<q>Goal ${goal}%</q>` : ''}</small></div>`; }).join('');
+    // how long: steps to parts
+    const m = [base, ...[1,2,5,10,20].map(k => n('stay_' + k))].map((v, i, a) => Math.min(v, ...a.slice(0, i))), half = [1,2,5,10,20].filter((_, i) => base && m[i + 1]/base >= .5).pop(), stay = ['Under a minute','1 to 2 minutes','2 to 5 minutes','5 to 10 minutes','10 to 20 minutes','Over 20 minutes'].map((t, i) => [t, m[i] - (m[i + 1] || 0)]);
+    // when: seven days by twelve blocks of two hours
+    const H = Object.fromEntries(part('t')), cell = (w, h) => H[`${w}-${h}`] || 0, hot = Math.max(1, ...Object.values(H)), pk = part('t')[0]?.[0].split('-').map(Number), when = (w, h) => `${WD[w - 1]}, ${hour(h*2)} to ${hour(h*2 + 2)}`, lvl = v => v ? Math.max(1, Math.ceil(4*v/hot)) : 0;
+    const heat = `<div class="heat2"><div class="hx" aria-hidden="true"><span></span>${['midnight','6 am','noon','6 pm'].map(t => `<span>${t}</span>`).join('')}</div>${WD.map((d, w) => `<div class="hr"><span>${d.slice(0, 3)}</span>${Array.from({length:12}, (_, h) => `<i class="h${lvl(cell(w + 1, h))}"></i>`).join('')}</div>`).join('')}</div><div class="hk" aria-hidden="true">Fewer${[0,1,2,3,4].map(k => `<i class="h${k}"></i>`).join('')}More</div>`;
+    const C = part('c'), CT = sum(C.map(x => x[1])), known = C.filter(x => x[0] !== '??'), Cs = [...known.slice(0, 7).map(([c, v]) => [`<s>${flag(c)}</s>${esc(land(c))}`, v]), ...(known.length > 7 ? [[`${known.length - 7} more`, sum(known.slice(7).map(x => x[1]))]] : []), ...C.filter(x => x[0] === '??').map(x => ['Unknown', x[1]])];
+    const seg = (L, T) => `<div class="sg" role="img" aria-label="${L.map(x => `${x[0]} ${pct(x[1], T)}%`).join(', ')}">${L.filter(x => x[1]).map(x => `<i class="${x[2]}" style="flex:${x[1]}"></i>`).join('')}</div><ul class="lg">${L.map(x => `<li><i class="${x[2]}"></i>${x[0]}<b>${pct(x[1], T)}%</b></li>`).join('')}</ul>`;
+    const dev = Object.fromEntries(part('d')), G3 = [['phone','k1'],['computer','k2'],['tablet','k3']].map(([k, c]) => [GEAR[k], dev[k] || 0, c]), S = part('s').map(([k, v]) => [SITE[k] || k, v]);
+    const F5 = [...WEEK, 'daily'].map(d => [DAYS[d].n, n('f:' + d), n('l:' + d)]), done5 = sum(F5.map(x => x[1])), A = [['2','Strong','g2'],['1','Half right','g1'],['0','Poor','g0'],['-1','Not answered','gx']].map(([k, t, c]) => [t, n('a:' + k), c]), AT = sum(A.map(x => x[1]));
+    const hard = (r._hard || []).filter(h => MESSAGES[h[0]]).slice(0, 3), extra = [['dilemma','Dilemmas answered'],['type_done','PM type tests'],['score_daily','Ranked daily shifts'],['score_boss','Ranked boss rounds'],['share','Shares'],['team_join','Joined a team'],['habit_tried','Habits tried at work']].map(([k, t]) => [t, n(k)]).sort((a, b) => b[1] - a[1]);
+    // the one sentence to read first
+    const loss = ['Most of the loss is right at the start, before the first answer.','Most of the loss is between the first answer and the end of the day.','Most of the loss is after the first day: they don\'t come back.'].map((t, i) => [Math.min(n(STEPS5[i][0]), fresh1) - Math.min(n(STEPS5[i + 1][0]), fresh1), t]).sort((a, b) => b[0] - a[0])[0];
+    const say1 = !vis ? `Nobody played in ${span}.` : !enough ? `<b>${fresh1 ? `Only ${plural(fresh1, 'new player')} so far.` : 'No new players yet.'}</b> Wait for about 20 before you trust the percentages.` : `<b>${loss[1]}</b> ${num(loss[0])} of ${num(fresh1)} new players stopped there.`;
+    const none = '<p class="nn">Nothing yet in this period.</p>';
+    B = `<div class="wide"><h2>The numbers</h2><p class="intro2">Anonymous totals since ${nice(r._since, {day:'numeric', month:'long'})}. No names and no addresses.</p></div><p class="rule wide">${say1}</p>
+<section class="panel nc wide"><div class="tiles ${Math.max(vis, n('day_done')) > 999 ? 'sm' : ''}">${tile('open', 'Visits')}${tile('new', 'New players')}${tile('day_done', 'Days played')}</div>${was < 0 ? '' : `<p class="nn">${before ? `The arrows compare with the ${[7,30][R]} days before.` : `Once there are ${[7,30][R]} earlier days to compare with, arrows show the change.`}</p>`}<div class="keyed"><p class="read" id="nxVr">${wk ? 'Visits per week' : 'Visits per day'}</p><p class="lk2" aria-hidden="true"><i class="k2"></i>New<i class="k1"></i>Came back</p></div>${cols}</section><div class="cols">
+${card('How far new players get', `Out of everyone who opened the game for the first time. Whoever started today can't have come back yet.`, `<div class="way">${way}</div>`)}
+${card(base < 20 ? 'How long they stay' : half ? `Half stay over ${half === 1 ? 'a minute' : half + ' minutes'}` : 'Half leave within a minute', 'Time in the game per visit', base ? rows(stay) : none)}
+${card(pk && base >= 20 ? `Busiest: ${when(...pk)}` : 'When they play', `<span id="nxHr">On each player's own clock</span>`, pk ? heat : none)}
+${card(known.length ? `${plural(known.length, 'country').replace('countrys', 'countries')}` : 'Countries', 'Visits by country', C.length ? rows(Cs) : none)}
+${card('What they play on', 'Share of visits', base ? seg(G3, base) : none)}
+${card('Where they come from', 'WhatsApp and typed addresses usually show up as direct.', S.length ? rows(S) : none)}
+${card('Which days they finish', 'Repeats count, too', done5 ? rows(F5.map(([t, v, l]) => [t, v, v ? `${pct(l, v)}% ended early, with three dark windows` : ''])) : none)}
+${card('How well they answer', 'Share of all messages', AT ? seg(A, AT) : none)}
+${hard.length ? card('The hardest messages', 'Of all time, with at least five answers', `<ol class="hd">${hard.map(([i, k, s]) => `<li><b>${100 - pct(s, k)}%</b><p>${esc(MESSAGES[i].m)}<small>${PEOPLE[MESSAGES[i].w].n}. ${num(k - s)} of ${num(k)} didn't find the strong reply</small></p></li>`).join('')}</ol>`) : ''}
+${card('What else they do', '', sum(extra.map(x => x[1])) ? rows(extra) : none)}</div>
+<details class="more2 wide" ${nxOpen ? 'open' : ''}><summary><span>Every number in a table</span></summary><div class="panel"><table class="nums"><tr><th></th><th>7 days</th><th>30 days</th><th>All</th></tr>${[...COUNTED, ...part('c', 2).map(([c]) => ['c:' + c, 'Visits from ' + (c === '??' ? 'an unknown country' : esc(land(c)))]), ...part('s', 2).map(([c]) => ['s:' + c, 'From: ' + (SITE[c] || c)]), ...part('d', 2).map(([c]) => ['d:' + c, 'On a ' + (GEAR[c] || c).toLowerCase()])].map(([k, t]) => `<tr><td>${t}</td>${[0,1,2].map(i => `<td>${num(n(k, i))}</td>`).join('')}</tr>`).join('')}</table></div></details>
+<p class="src wide">Updated at ${new Date().toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'})}, and every minute while this page is open.</p>`;
+    setTimeout(() => { probe($('nxV'), ':scope > div', $('nxVr') || {}, i => `${wk ? 'Week of ' : ''}${nice(V[i][0])}: ${plural(V[i][1], 'visit')}, ${num(V[i][2])} new`); const h = $('nxB')?.querySelector('.heat2'); if (h) { h.dataset.row = 12; h.setAttribute('role', 'img'); h.setAttribute('aria-label', `Visits by weekday and time. Busiest: ${when(...pk)}.`); probe(h, '.hr i', $('nxHr'), i => `${when(Math.floor(i/12) + 1, i % 12)}: ${plural(cell(Math.floor(i/12) + 1, i % 12), 'visit')}`); } });
+  }
+  $('more').innerHTML = `<div class="bwrap nx" id="nxB">${head}${B}</div>`;
+  $('tabs').querySelector('[data-t=more]').removeAttribute('aria-current');
+  $('mX').onclick = () => { history.replaceState(null, '', location.pathname); home(); if (Net.on && !save.name) door().then(f => f?.()); };
+  $('nxB').querySelectorAll('[data-r]').forEach(b => b.onclick = () => { Snd.fx('tap'); nxAt = +b.dataset.r; paintNumbers(nxR); $('more').scrollTop = 0; });
+  if ($('nxS')) $('nxS').onclick = () => $('homeShare').click(); $('nxB').querySelector('details.more2')?.addEventListener('toggle', e => nxOpen = e.target.open);
+}
+let nxOpen = false;
 
 /* ---------- leaderboards: everyone's first try at the same shift and the same boss. Website only ---------- */
 const monday = (d = new Date()) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7);
@@ -1092,7 +1178,7 @@ function readHash() { if (!ready || !$('hello').hidden) return; const q = /^#(?:
 function beat() { const m = /^#beat-(\d{1,6})-(mon|tue|wed|thu|fri|week|20\d{6})$/.exec(location.hash); if (!m) return; if (!linked) { linked = true; Net.hit('link_open'); } const d = /^\d/.test(m[2]); challenge = {score:+m[1], day:d ? 'daily' : m[2], code:!d ? undefined : m[2] > dayKey() ? dayKey() : m[2]}; if (screen === 'home') home(); }
 addEventListener('hashchange', readHash);
 
-function start(data) { data = data || {}; $('pickle').innerHTML = pickle(); sizeFx(); paintSound(); home(); Net.visit(); Net.on ? (ready = true, beat(), door().then(f => f ? f() : readHash())) : readHash(); if (data.screen === 'boss') boss(data.boss || 0); else if (data.day) intro(data.day, data.code); requestAnimationFrame(frame); }
+function start(data) { data = data || {}; $('pickle').innerHTML = pickle(); sizeFx(); paintSound(); home(); Net.visit(); Net.on ? (ready = true, beat(), location.hash === '#numbers' ? readHash() : door().then(f => f ? f() : readHash())) : readHash(); if (data.screen === 'boss') boss(data.boss || 0); else if (data.day) intro(data.day, data.code); requestAnimationFrame(frame); }
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({screen, boss:bossI, day:screen === 'play' ? G?.day : null, code:G?.code || undefined}));
 hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
 if (location.protocol === 'file:') window.onit = {get G() { return G; }, begin, results, weekResult, addPromise, spawnParcel, openCast, openSession, nextWeek, project, share, boss, intro, home, story, skills, gain, save, dilemma, teamPage, numbers, run, wday, strip, walk, shareHabits, shareDil, paintDil, typeTest, typeResult, shareType, today, ranks, paintRanks, bossNow, bossWeek, shareRank, drawRank, wake, memories, overnight, health, finish, trust, set tally(v) { tally = v; }};
