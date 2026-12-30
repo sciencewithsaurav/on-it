@@ -635,7 +635,7 @@ function results(r) {
   const L = r.log.slice().sort((a, b) => a.q - b.q)[0], n = WEEK.indexOf(r.day), nextDay = n < 0 ? null : WEEK[n + 1], full = WEEK.every(d => save.week[d]), week = r.day === 'week', out = week ? outcome() : null, pages = [];
   if (out) Net.once('week_done', 'w' + save.wk);
   if (out && out.xp && !save.paid) { save.paid = true; gain('project', out.xp); }
-  const ch0 = challenge && challenge.day === r.day && (r.day !== 'daily' || challenge.code === r.code) ? challenge : null, span = week ? 'week' : r.name, tip = `<p><b>Try this at work.</b> ${esc(who.h)}</p>`;
+  const ch0 = challenge && challenge.day === r.day && (r.day !== 'daily' || challenge.code === r.code) ? challenge : null, span = week ? 'week' : r.name, tip = `<p><b>Try this at work.</b> ${esc(who.h)}</p>`; if (ch0) dareOver();
   // at most one remark on the first step
   const note = r.still ? `Your better run, ${num(r.still)} points, still counts.` : ch0 ? (r.score > ch0.score ? `You beat the ${num(ch0.score)} you were sent. Send one back.` : `${num(ch0.score - r.score)} short of the ${num(ch0.score)} you were sent.`) : save.type && r.day !== 'daily' && (week || !save.type.seen) ? (save.type.k === Object.keys(PERSONAS).find(k => PERSONAS[k] === who) ? `The test said ${who.n}, and your ${span} agrees.` : `You said ${PERSONAS[save.type.k].n}. Your ${span} says otherwise.`) : '';
   pages.push({bg:'#ffc629', c:'who', h:`<p class="kick">${r.early ? `Three dark windows, so ${r.name === 'Daily shift' ? 'the shift' : r.name} is over. You are` : week ? 'After five days, you are' : `${r.name} is done. You are`}</p><h2>${who.n}</h2><p>${who.d}</p><div class="mini" role="img" aria-label="${lit} of 6 lights on">${IDS.map(i => ch(i, sm(r.trust[i]), {fit:'xMidYMax slice'})).join('')}</div><div class="tally"><b>${num(r.score)}</b><span>points</span><span>${lit} of 6 lights on</span></div>${note ? `<p class="versus">${note}</p>` : ''}${r.board === undefined ? '' : `<div class="rkl">${r.board ? '' : '<p>That was practice. Your first try is the one that counts.</p>'}${rankBtn('d')}</div>`}`, q:'<button class="quiet" id="rShare">Challenge a friend</button>', on:() => { fillRanks($('result')); $('rShare').onclick = () => { Snd.fx('tap'); share(r); }; }});
@@ -1165,12 +1165,23 @@ function home() {
   const f = fresh(); stage.dataset.fresh = f ? '1' : ''; $('tag').hidden = !f; $('typeB').hidden = !f; $('typeB').textContent = save.type ? `You are ${PERSONAS[save.type.k].n}` : 'Only two minutes? Find your PM type'; face('ok'); dot();
   if (unlocked && !f) { unlocked = false; const t = $('tabs'); t.classList.remove('in'); void t.offsetWidth; t.classList.add('in'); setTimeout(() => screen === 'home' && toast('New: a dilemma every weekday, and more under each tab.', 'good', 2600), 700); }
   if (save.noName && !f) { delete save.noName; keep(); setTimeout(() => screen === 'home' && toast('That name can\'t go on the leaderboards, so you are "Player" for now. Change it under You.', 'bad', 5000), 900); }
-  $('dare').hidden = !challenge || challenge.done; if (challenge) $('dareT').textContent = `A friend scored ${challenge.score.toLocaleString('en-US')} ${challenge.day === 'week' ? 'over a whole week' : challenge.day === 'daily' ? 'on a daily shift' : 'on ' + DAYS[challenge.day].n}. Can you beat it?`;
+  paintDare();
 }
+// a friend's score. New players get it as the way in; everyone else sees it above their days, until they play it or close it
+const scoreOf = c => c.day === 'week' ? (weekDone() ? weekResult().score : 0) : c.day === 'daily' ? save.daily[c.code] || 0 : save.week[c.day]?.score || 0, whenOf = c => c.day === 'week' ? 'over a whole week' : c.day === 'daily' ? 'on a daily shift' : 'on ' + DAYS[c.day].n;
+function paintDare() {
+  const c = challenge, f = fresh(), L = c && liveNow(c.day === 'daily' ? 'daily' : 'mon'), off = !c || c.done || (!!L && (c.day === 'daily' || L.day === c.day)); $('dare').hidden = off; if (off) return;
+  const me = scoreOf(c), ahead = me > c.score, wk = c.day === 'week', n = c.score.toLocaleString('en-US');
+  $('dareT').textContent = `A friend scored ${n} ${whenOf(c)}. ${f ? 'Can you beat it?' : ahead ? `You're ahead with ${me.toLocaleString('en-US')}.` : !wk ? '' : weekDone() ? `You scored ${me.toLocaleString('en-US')}.` : 'Finish yours to compare.'}`.trim();
+  $('dareB').textContent = f ? 'Take the challenge' : 'Beat it'; $('dareB').hidden = !f && (ahead || wk); $('dareX').hidden = f;
+}
+// once a dare is over, its link shouldn't bring it back on the next visit
+function dareOver() { if (challenge) challenge.done = true; try { if (/^#beat-/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); } catch (e) {} $('dare').hidden = true; }
 // a dot on Today while something new waits there
 function dot() { const t = $('tabs').querySelector('[data-t=today]'), on = save.votes[wday()] === undefined || askDue(); t.dataset.dot = on ? '1' : ''; t.setAttribute('aria-label', on ? 'Today, something new' : 'Today'); $('tabs').querySelector('[data-t=more]').hidden = !DB.url; }
-function lift() { $('lift').innerHTML = WEEK.map(d => `<button data-d="${d}" class="${save.week[d] ? 'done ' : ''}${d === sel ? 'sel' : ''}" ${open(d) ? '' : 'disabled'} aria-label="${DAYS[d].n}, ${STEPS[d].t}${save.week[d] ? ', best ' + save.best[d] : ''}" aria-pressed="${d === sel}">${DAYS[d].n[0]}</button>`).join(''); $('lift').querySelectorAll('button').forEach(b => b.onclick = () => { sel = b.dataset.d; Snd.start(); Snd.fx('tap'); lift(); }); $('startB').innerHTML = sel === 'live' ? `Carry on<small>${DAYS[save.live.day].n}, ${clock(Math.floor(save.live.t/5)*5)}</small>` : sel === 'next' ? `Start week ${save.wk + 2}<small>A new project, and a new rule</small>` : `${save.week[sel] ? 'Replay' : 'Start'} ${DAYS[sel].n}<small>${fresh() ? 'The main game, 5 minutes per day' : `${STEPS[sel].t}, 5 minutes`}</small>`;
-  const d = save.week[sel] ? sel : weekDone() ? 'week' : WEEK.slice().reverse().find(k => save.week[k]), b = $('shareB'); b.hidden = !d; if (d) { b.textContent = `Share ${d === 'week' ? `week ${save.wk + 1}` : DAYS[d].n}'s result`; b.onclick = () => { Snd.start(); Snd.fx('tap'); shareDay(d); }; } }
+function lift() { $('lift').innerHTML = WEEK.map(d => `<button data-d="${d}" class="${save.week[d] ? 'done ' : ''}${d === sel ? 'sel' : ''}" ${open(d) ? '' : 'disabled'} aria-label="${DAYS[d].n}, ${STEPS[d].t}${save.week[d] ? ', best ' + save.best[d] : ''}" aria-pressed="${d === sel}">${DAYS[d].n[0]}</button>`).join(''); $('lift').querySelectorAll('button').forEach(b => b.onclick = () => { sel = b.dataset.d; Snd.start(); Snd.fx('tap'); lift(); }); $('startB').innerHTML = sel === 'live' ? `Carry on<small>${DAYS[save.live.day].n}, ${clock(Math.floor(save.live.t/5)*5)}</small>` : sel === 'next' ? `Start week ${save.wk + 2}<small>New project, new rule</small>` : `${save.week[sel] ? 'Replay' : 'Start'} ${DAYS[sel].n}<small>${fresh() ? 'The main game, 5 minutes per day' : save.week[sel] ? `You scored ${save.week[sel].score.toLocaleString('en-US')}` : `${STEPS[sel].t}, 5 minutes`}</small>`;
+  // only for the day that is picked. With the whole week done and no day picked, it is the week's card
+  const d = save.week[sel] ? sel : sel === 'next' && weekDone() ? 'week' : '', b = $('shareB'); b.hidden = !d; if (d) { const n = d === 'week' ? `week ${save.wk + 1}` : DAYS[d].n; b.innerHTML = `Share<small>${n}</small>`; b.setAttribute('aria-label', `Share ${n}'s result`); b.onclick = () => { Snd.start(); Snd.fx('tap'); shareDay(d); }; } }
 
 /* ---------- today: the streak, the dilemma and two extra ways to play ---------- */
 // one activity on the Today page: what it is, how you did, where that puts you, and what to do next
@@ -1235,8 +1246,8 @@ const play1 = () => fresh() && !liveNow() ? begin('mon') : liveNow() && fresh() 
 const playShift = () => liveNow('daily') ? carryOn('daily') : intro('daily');
 $('startB').onclick = () => { Snd.start(); sel === 'next' ? nextWeek() : sel === 'live' ? carryOn() : sel === 'mon' ? play1() : intro(sel); };
 $('typeB').onclick = () => { Snd.start(); Snd.fx('tap'); typeTest(); };
-const dared = () => { Snd.start(); challenge.done = true; const d = challenge.day === 'week' ? 'mon' : challenge.day; d === 'mon' ? play1() : intro(d, challenge.code); };
-$('dareB').onclick = dared;
+const dared = () => { Snd.start(); const d = challenge.day === 'week' ? 'mon' : challenge.day; d === 'mon' ? play1() : intro(d, challenge.code); };
+$('dareB').onclick = dared; $('dareX').onclick = () => { Snd.start(); Snd.fx('tap'); dareOver(); };
 $('homeSnd').onclick = () => { Snd.toggle(); paintSound(); }; $('pSnd').onclick = () => { Snd.toggle(); paintSound(); };
 let before = 'run';
 function pause() { if (screen !== 'play' || !G || G.over || G.mode === 'pause') return; snap(); before = G.mode; G.mode = 'pause'; $('pRe').textContent = G.counts ? 'Restart as practice' : 'Restart this day'; doJob(null, false); if (G.held) letGo(G.held); $('pause').hidden = false; paintPace(); Snd.muffle(true); $('pGo').focus(); }
@@ -1254,7 +1265,12 @@ addEventListener('resize', () => { sizeFx(); if (screen === 'home') sky(0); });
 let linked = false, ready = !Net.on;
 function readHash() { if (!ready || !$('hello').hidden) return; const q = /^#(?:dilemma-(\d{1,4})|team(?:-([a-z]{2,8}-[a-z]{2,8}-\d{3}))?|(numbers)|(type)(?:-([a-z-]{3,20}))?|(boss)|(ranks))$/.exec(location.hash); if (q && screen !== 'play') { if (!q[3] && (q[1] || q[2] || q[4] || q[6]) && !linked) { linked = true; Net.hit('link_open'); } if (q[1]) dilemma(+q[1]); else if (q[6]) bossWeek(); else if (q[7]) ranks('d'); else if (q[3]) numbers(); else if (q[4]) typeTest(unslug(q[5] || '')); else if (DB.url) teamPage(q[2]); return; }
   beat(); }
-function beat() { const m = /^#beat-(\d{1,6})-(mon|tue|wed|thu|fri|week|20\d{6})$/.exec(location.hash); if (!m) return; if (!linked) { linked = true; Net.hit('link_open'); } const d = /^\d/.test(m[2]); challenge = {score:+m[1], day:d ? 'daily' : m[2], code:!d ? undefined : m[2] > dayKey() ? dayKey() : m[2]}; if (screen === 'home') home(); }
+function beat() {
+  const m = /^#beat-(\d{1,6})-(mon|tue|wed|thu|fri|week|20\d{6})$/.exec(location.hash); if (!m) return; const d = /^\d/.test(m[2]), c = {score:+m[1], day:d ? 'daily' : m[2], code:!d ? undefined : m[2] > dayKey() ? dayKey() : m[2]};
+  // your own link, opened by you, is not a dare
+  if (c.score && scoreOf(c) === c.score) { challenge = null; dareOver(); if (screen === 'home') setTimeout(() => screen === 'home' && $('hello').hidden && toast(`${c.score.toLocaleString('en-US')} ${whenOf(c)} is your own score. Send the link to a friend.`, 'good', 3600), 800); return; }
+  if (!linked) { linked = true; Net.hit('link_open'); } challenge = c; if (screen === 'home') home();
+}
 addEventListener('hashchange', readHash);
 
 function start(data) { data = data || {}; $('pickle').innerHTML = pickle(); sizeFx(); paintSound(); home(); Net.visit(performance.now() - (performance.getEntriesByType?.('navigation')[0]?.activationStart || 0)); Net.on ? (ready = true, beat(), location.hash === '#numbers' ? readHash() : door().then(f => f ? f() : readHash())) : readHash(); if (data.screen === 'boss') boss(data.boss || 0); else if (data.day) intro(data.day, data.code); requestAnimationFrame(frame); SEEN.ok(); }
