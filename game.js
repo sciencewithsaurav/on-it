@@ -176,6 +176,8 @@ function fillLine(m, q) { const was = save.plan[m.plan], h = HABITS[m.plan], bac
 const TICK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.500 10.500l4 4 7.500-9"/></svg>', BANG = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v8M10 16v.500"/></svg>', DASH = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10"/></svg>';
 const lines4 = () => `<div class="lines">${page4().map(([h, set]) => { const v = save.plan[h]; return `<p class="${v === 1 ? 'on' : v === .5 ? 'late' : v === 0 ? 'off' : 'none'}">${v === undefined ? DASH : v ? TICK : BANG}<span>${HABITS[h].q}</span><small>${v === 1 ? 'Settled' : v === .5 ? 'Fixed late' : v === 0 ? 'Left blank' : DAYS[set].n}</small></p>`; }).join('')}</div>`;
 const due = d => page4().filter(p => p[2] === d), blanks = d => due(d).filter(p => save.plan[p[0]] === 0);
+// copies without waiting, because the share menu has to open in the same tap
+function copyNow(t) { const a = document.createElement('textarea'), was = document.activeElement; a.value = t; a.readOnly = true; a.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; stage.append(a); a.select(); a.setSelectionRange(0, t.length); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} a.remove(); was?.focus?.({preventScroll:true}); if (!ok) navigator.clipboard?.writeText(t).catch(() => {}); }
 async function copyText(t, b, was) { let ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch (e) { const a = document.createElement('textarea'); a.value = t; stage.append(a); a.select(); try { ok = document.execCommand('copy'); } catch (x) {} a.remove(); } b.textContent = ok ? 'Copied' : 'Could not copy'; setTimeout(() => b.textContent = was, 1800); }
 const checklistText = h => `${HABITS[h].n}\n${HABITS[h].d}\n${HABITS[h].c.map(c => '[ ] ' + c).join('\n')}\n\nFrom On it: ${SHARE_URL}`;
 const ticks = h => `<ul class="ticks">${HABITS[h].c.map(c => `<li>${c}</li>`).join('')}</ul>`;
@@ -677,9 +679,11 @@ async function drawCard(r) {
   await Promise.all(IDS.map((id, i) => new Promise(res => { const im = new Image(), px = 520 + (i % 2)*230, py = top + 34 + Math.floor(i/2)*232; im.onload = () => { x.fillStyle = '#fff'; x.fillRect(px, py, 208, 198); x.drawImage(im, px + 7, py + 7, 194, 184); x.fillStyle = '#fff'; x.fillRect(px - 8, py + 194, 224, 12); res(); }; im.onerror = res; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(ch(id, mo(r.trust[id]), {solo:1, size:'width="388" height="368"'})); })));
   x.fillStyle = '#0d1546'; let z = 150; f(z); while (x.measureText(r.score.toLocaleString('en-US')).width > 380) f(z -= 6); x.fillText(r.score.toLocaleString('en-US'), 66, 760); f(34,700,body); x.fillText('points', 70, 810); f(34,800,body); x.fillText(RANKS[rankNow()][0], 70, 856);
   const P = pct(r.S); let y = 912; for (const k of SK) { if (P[k] === null) continue; x.fillStyle = '#0d1546'; f(30,700,body); x.fillText(SKILLS[k], 70, y); x.fillStyle = 'rgba(13,21,70,.18)'; x.fillRect(70, y + 14, 360, 20); x.fillStyle = P[k] < 62 ? '#ff4a32' : '#2340e6'; x.fillRect(70, y + 14, 3.6*P[k], 20); y += 66; }
-  x.fillStyle = '#ff4a32'; x.fillRect(60, 1240, 380, 70); x.fillStyle = '#fff'; f(38,800,body); x.fillText('Can you beat me?', 90, 1289);
+  x.fillStyle = '#ff4a32'; x.fillRect(60, 1224, 380, 110); x.fillStyle = '#fff'; f(36,800,body); x.fillText('Can you beat me?', 84, 1266); address(x, 83, 1317, 58, '#fff');
   return new Promise(res => c.toBlob(res, 'image/png'));
 }
+// some apps, LinkedIn for one, keep only the picture. So the address is on every picture too
+const SITE_NAME = 'onitgame.com', address = (x, a, y, s, c, right) => { x.font = `900 ${s}px "Big Shoulders Display","Arial Narrow",Impact,sans-serif`; x.fillStyle = c; x.fillText(SITE_NAME, right ? a - x.measureText(SITE_NAME).width : a, y); };
 let blob = null, dl = null;
 const share = r => openShare({text:() => shareText(r), label:'Copy challenge', note:r.day === 'daily' ? 'Paste it anywhere. The link opens this exact shift, with your score to beat.' : 'Paste it anywhere. The link opens the game with your score to beat.', file:'on-it-result.png', alt:'Your result card', draw:() => drawCard(r)});
 async function openShare({text, label, note, file, alt, draw}) {
@@ -688,7 +692,8 @@ async function openShare({text, label, note, file, alt, draw}) {
   $('shCopy').onclick = () => { did(); copyText(text(), $('shCopy'), label); };
   if (ON_WEB && navigator.share) { $('shSend').hidden = false; $('shSend').onclick = () => { did(); navigator.share({text:text()}).catch(() => {}); }; }
   let pic = null; try { blob = await draw(); $('shImg').src = URL.createObjectURL(blob); } catch (e) { blob = null; $('shImg').hidden = true; } if (!blob) return;
-  try { pic = new File([blob], file, {type:'image/png'}); if (ON_WEB && navigator.canShare?.({files:[pic]})) $('shSend').onclick = () => { did(); navigator.share({text:text(), files:[pic]}).catch(() => {}); }; } catch (e) {}
+  try { pic = new File([blob], file, {type:'image/png'}); if (ON_WEB && navigator.canShare?.({files:[pic]})) { $('shNote').textContent = 'LinkedIn takes only the picture. Your message and link get copied too, so just paste them into your post.';
+    $('shSend').onclick = () => { did(); const t = text(); copyNow(t); $('shNote').textContent = "Your message and link are copied. If they're missing from your post, paste them in."; navigator.share({text:t, files:[pic]}).catch(() => {}); }; } } catch (e) {}
   if (ON_WEB) { $('shSave').hidden = false; $('shSave').onclick = () => { did(); const a = document.createElement('a'); a.href = $('shImg').src; a.download = file; a.click(); }; return; }
   dl = dl || await window.claude?.use?.('downloads').catch(() => null); if (dl) { $('shSave').hidden = false; $('shSave').onclick = () => dl.save({filename:file, data:blob}).catch(() => {}); }
 }
@@ -875,13 +880,13 @@ async function drawDil(d) {
   x.fillStyle = '#2340e6'; x.fillRect(0, 600, 1080, 480); x.fillStyle = '#fff'; x.fillRect(0, 588, 1080, 14);
   x.fillRect(620, 644, 400, 330); await pic(ch(d.w, 'wait', {solo:1, size:'width="760" height="620"'}), 630, 654, 380, 310); x.fillStyle = '#fff'; x.fillRect(606, 966, 428, 16); x.fillRect(630, 906, 210, 60); x.fillStyle = '#0d1546'; body(28, 800); x.fillText(`${p.n}, ${p.r}`.length > 14 ? p.n : `${p.n}, ${p.r}`, 646, 946);
   y = 656; for (const o of d.o) { body(30, 700); const T = wrap(o[0], 440), h = 32 + T.length*37; x.fillStyle = '#fff'; x.beginPath(); x.roundRect(64, y, 500, h, 18); x.fill(); x.fillStyle = '#0d1546'; T.forEach((l, i) => x.fillText(l, 88, y + 48 + i*37)); y += h + 14; }
-  x.fillStyle = '#ff4a32'; x.beginPath(); x.roundRect(64, 994, 500, 62, 16); x.fill(); x.fillStyle = '#fff'; body(34, 800); x.fillText('What would you do?', 88, 1037); return done();
+  x.fillStyle = '#ff4a32'; x.beginPath(); x.roundRect(64, 994, 500, 62, 16); x.fill(); x.fillStyle = '#fff'; body(34, 800); x.fillText('What would you do?', 88, 1037); address(x, 1020, 1048, 68, '#fff', 1); return done();
 }
 async function drawHabits() {
   const {x, sign, body, pic, done} = await poster(), T = save.tried;
   x.fillStyle = '#0d1546'; body(34, 800); x.fillText('On it: habits for product managers', 64, 92); sign(270); x.fillText(String(T.length), 58, 352); const w = x.measureText(String(T.length)).width; sign(104); x.fillText(T.length === 1 ? 'habit tried' : 'habits tried', 84 + w, 236); x.fillText('at work', 84 + w, 340);
   x.fillStyle = '#fff'; x.beginPath(); x.roundRect(56, 410, 968, 606, 36); x.fill(); const step = Math.min(92, 540/T.length); T.forEach((h, i) => { const y = 470 + i*step; x.fillStyle = '#2340e6'; x.beginPath(); x.roundRect(96, y - 32, 44, 44, 10); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 7; x.beginPath(); x.moveTo(107, y - 9); x.lineTo(116, y); x.lineTo(131, y - 19); x.stroke(); x.fillStyle = '#0d1546'; body(38, 800); x.fillText(HABITS[h].n, 164, y + 4); });
-  await pic(pickle('joy').replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="570" ').replace('>', '><style>.e-ok,.e-bad{display:none}</style>'), 770, 730, 240, 285); return done();
+  await pic(pickle('joy').replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="570" ').replace('>', '><style>.e-ok,.e-bad{display:none}</style>'), 770, 730, 240, 285); address(x, 1024, 1063, 54, '#0d1546', 1); return done();
 }
 const habitText = () => `${save.tried.length} project habit${save.tried.length === 1 ? '' : 's'} I've tried at work:\n${save.tried.map(h => '✅ ' + HABITS[h].n).join('\n')}\n\nPick one for your week: ${SHARE_URL}`;
 const shareHabits = () => openShare({text:habitText, label:'Copy the list', note:'Only habits you said you tried at work are on it.', file:'on-it-habits.png', alt:`${save.tried.length} habits tried at work`, draw:drawHabits});
@@ -913,7 +918,7 @@ async function drawType() {
   x.fillStyle = '#0d1546'; body(34, 800); x.fillText('On it: what kind of PM are you?', 64, 90); const name = PERSONAS[k].n.replace('The ', ''); sign(104); x.fillText("I'm the", 62, 208); let z = 250; do { sign(z); z -= 4; } while (x.measureText(name).width > 952); x.fillText(name, 58, 208 + z*.93);
   await pic(typeArt(k, 'width="1160" height="1150"'), 250, 424, 580, 575); x.fillStyle = '#0d1546'; x.fillRect(0, 1000, 1080, 350); x.fillStyle = '#fff'; body(40, 700); const L = wrap(TYPES[k].t, 950); L.forEach((l, i) => x.fillText(l, 64, (L.length > 1 ? 1054 : 1078) + i*48));
   const O = SK.slice().sort((a, b) => s[b] - s[a]); [O[0], O[1], O[4]].forEach((q, i) => { const X = 64 + i*322, y = 1144; x.fillStyle = 'rgba(255,255,255,.22)'; x.beginPath(); x.roundRect(X, y + 40, 298, 16, 8); x.fill(); x.fillStyle = '#ffc629'; x.beginPath(); x.roundRect(X, y + 40, 298*s[q]/100, 16, 8); x.fill(); x.fillStyle = '#fff'; body(27, 700); x.fillText(SKILLS[q], X, y + 22); const w = x.measureText(String(s[q])).width; x.fillText(String(s[q]), X + 298 - w, y + 22); });
-  x.fillStyle = '#ff4a32'; x.beginPath(); x.roundRect(64, 1258, 420, 66, 16); x.fill(); x.fillStyle = '#fff'; body(36, 800); x.fillText('Which one are you?', 92, 1303); return done();
+  x.fillStyle = '#ff4a32'; x.beginPath(); x.roundRect(64, 1258, 420, 66, 16); x.fill(); x.fillStyle = '#fff'; body(36, 800); x.fillText('Which one are you?', 92, 1303); address(x, 1016, 1316, 80, '#fff', 1); return done();
 }
 
 /* ---------- what carries over: trust, memories and the project's health ---------- */
@@ -1138,7 +1143,7 @@ async function drawRank(k, r) {
   if (84 + w + Math.max(x.measureText(`of ${num(r.n)}`).width, x.measureText(k === 'd' ? 'today' : 'this week').width) < 860) await pic(pickle('joy').replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="570" ').replace('>', '><style>.e-ok,.e-bad{display:none}</style>'), 868, 254, 146, 174);
   x.fillStyle = '#fff'; x.fillRect(48, 426, 984, 16); x.fillStyle = '#2340e6'; x.fillRect(56, 442, 968, 574);
   for (let i = 0; i < 5; i++) { const z = L[i], y = 466 + i*108; x.fillStyle = !z ? '#0d1546' : z[4] ? '#ffc629' : '#fff'; x.beginPath(); x.roundRect(88, y, 904, 90, [16, 16, 5, 5]); x.fill(); if (!z) continue; x.fillStyle = '#0d1546'; sign(60); x.fillText(String(z[0]), 118, y + 67); sign(60); const p = num(z[2]), room = 690 - x.measureText(p).width; let q = 38; body(q, 800); while (x.measureText(z[1]).width > room && q > 22) body(q -= 2, 800); x.fillText(z[1], 234, y + 58); sign(60); x.fillText(p, 960 - x.measureText(p).width, y + 67); }
-  return done();
+  address(x, 1024, 1063, 54, '#0d1546', 1); return done();
 }
 const shareRank = (k, r) => openShare({text:() => rankText(k, r), label:'Copy challenge', note:k === 'd' ? 'Paste it anywhere. The link opens this exact shift, with your score to beat.' : "Paste it anywhere. The link opens this week's boss.", file:'on-it-leaderboard.png', alt:`${rankLine(k, r)} on the leaderboard`, draw:() => drawRank(k, r)});
 
