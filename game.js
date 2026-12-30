@@ -1,7 +1,7 @@
 {
-const ON_WEB = location.hostname.endsWith('github.io');
+const ON_WEB = /(^|\.)(onitgame\.com|github\.io)$/.test(location.hostname);
 // every shared link opens the public website, because the Claude page may be private
-const SHARE_URL = 'https://sciencewithsaurav.github.io/on-it/';
+const SHARE_URL = 'https://onitgame.com/';
 const $ = id => document.getElementById(id), stage = $('stage');
 const IDS = Object.keys(PEOPLE), WEEK = ['mon','tue','wed','thu','fri'], SK = ['c','a','r','o','d'], BK = ['c','a','r','o'];
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;

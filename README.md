@@ -1,8 +1,8 @@
 # On it
 
-[![The On it office tower, with colleagues waiting in lit windows](preview.png)](https://sciencewithsaurav.github.io/on-it/)
+[![The On it office tower, with colleagues waiting in lit windows](preview.png)](https://onitgame.com/)
 
-**[Play it in your browser](https://sciencewithsaurav.github.io/on-it/)**
+**[Play it in your browser](https://onitgame.com/)**
 
 A fast browser game for newer product managers. You look after Pickle, an AI that answers customers for shops and banks, and six colleagues in an office tower need decisions, dates and answers from you. Keep your word, and their lights stay on.
 
@@ -14,7 +14,7 @@ A fast browser game for newer product managers. You look after Pickle, an AI tha
 - **Project work:** each week is one project. Monday is a requirements session, Tuesday grooming, Wednesday backlog readiness, Thursday documentation and Friday the demo.
 - **Project page:** four things to settle early each week, such as who decides and who signs off. Blank lines come back as problems on Thursday and Friday.
 - **A habit to take to work:** each week ends with one habit and a checklist you can copy.
-- **What kind of PM are you?** Seven situations, two minutes and 11 types, from The Firefighter to The Ghost. The game then shows whether you really play that way. [Take the test](https://sciencewithsaurav.github.io/on-it/#type).
+- **What kind of PM are you?** Seven situations, two minutes and 11 types, from The Firefighter to The Ghost. The game then shows whether you really play that way. [Take the test](https://onitgame.com/#type).
 - **Decisions that follow you:** trust carries over from day to day. People remember what you did, and a strong reply repairs it. Project health shows how the week is heading.
 - **Daily dilemma:** one question a weekday, the same for everyone, with no right answer. Answer it in a minute and see how other PMs voted.
 - **Streak:** Monday to Friday. Weekends are off, and one missed day a week is free.
