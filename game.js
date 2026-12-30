@@ -750,14 +750,18 @@ async function askClaude() {
 // what watch.js worked out about this browser. A blocker may have stopped it
 const SEEN = typeof Watch === 'undefined' ? {sys:'other', br:'other', ok() {}} : Watch;
 const Net = (() => {
-  const on = ON_WEB && !!DB.url, quiet = navigator.doNotTrack === '1' || navigator.globalPrivacyControl === true;
+  const on = ON_WEB && !!DB.url, quiet = navigator.doNotTrack === '1' || navigator.globalPrivacyControl === true || !!SEEN.robot;
   const kept = (() => { try { localStorage.setItem('onit.t', '1'); localStorage.removeItem('onit.t'); return true; } catch (e) { return false; } })();
   // answers undefined when it could not be reached
   async function call(fn, args = {}) {
     if (!on) return; const ab = new AbortController(), tm = setTimeout(() => ab.abort(), 9000);
     try { const r = await fetch(`${DB.url}/rest/v1/rpc/onit_${fn}`, {method:'POST', headers:{'content-type':'application/json', apikey:DB.key}, body:JSON.stringify(args), signal:ab.signal}); if (!r.ok) return; const t = await r.text(); return t ? JSON.parse(t) : null; } catch (e) { return; } finally { clearTimeout(tm); }
   }
-  const hit = e => { if (on && kept && !quiet) call('hit', {e}); };
+  // robots that scan new websites load the page and touch nothing. So nothing is counted before the first touch, click, scroll, key or mouse move, and then all of it, in order
+  let touched = false; const later = [], HUMAN = ['pointerdown','pointermove','touchstart','wheel','keydown'], human = f => { touched ? f() : later.push(f); };
+  function touch(e) { if (!e.isTrusted) return; touched = true; for (const k of HUMAN) removeEventListener(k, touch, true); later.splice(0).forEach(f => f()); }
+  for (const k of HUMAN) addEventListener(k, touch, {passive:true, capture:true});
+  const send = (fn, a) => { if (on && kept && !quiet) human(() => call(fn, a)); }, hit = e => send('hit', {e});
   // the share of new players who come back only makes sense for players counted as new
   const once = (e, k = e) => { if (save.hits[k] || (!save.hits.new && ['first_answer','first_done','returned','week_later'].includes(e))) return; save.hits[k] = 1; keep(); hit(e); };
   // two random numbers for this browser. me: votes, PM types and teams. seat: leaderboards, the only place with a name, so the two can't be linked
@@ -772,14 +776,14 @@ const Net = (() => {
   function source() { if (/^#(beat|type-|dilemma-|team-|boss|ranks)/.test(location.hash)) return 'friend'; let h = ''; try { h = new URLSearchParams(location.search).get('utm_source') || new URL(document.referrer).hostname; } catch (e) {} h = h.toLowerCase(); if (h === location.hostname) h = '';
     return FROM.find(f => f[1].test(h))?.[0] || (h ? 'other' : FROM.find(f => /linkedin|whatsapp|social/.test(f[0]) && f[1].test((navigator.userAgent.match(/LinkedInApp|WhatsApp|Instagram|FBAN|FBAV/i) || [''])[0].toLowerCase()))?.[0] || 'direct'); }
   // looking at the numbers is not a visit
-  function visit(ms) {
-    if (!on || location.hash === '#numbers') return; const t = dayKey(), now = new Date(), at = k => Date.UTC(+k.slice(0,4), +k.slice(4,6) - 1, +k.slice(6)), f = !save.first && fresh(); if (save.hits.v !== 2) save.hits = {...save.hits, v:2, open:0, new:0}; if (!save.first) save.first = t; if (f) Object.assign(save.hits, {new:1, w:0, n:0});
-    if (save.hits.open !== t) { save.hits.open = t; if (kept && !quiet) call('open', {d:device(), s:source(), w:(now.getDay() + 6) % 7 + 1, h:Math.floor(now.getHours()/2), f}); if (kept && !quiet) call('load', {o:SEEN.sys, b:SEEN.br, k:ms === undefined || document.hidden ? null : [1,2,4,8].filter(s => ms >= s*1e3).length}); } keep(); const age = (at(t) - at(save.first))/864e5; if (age >= 1) once('returned'); if (age >= 7) once('week_later'); stay();
+  function visit(ms) { if (!on || location.hash === '#numbers') return; if (document.hidden) ms = undefined; human(() => visited(ms)); }
+  function visited(ms) {
+    const t = dayKey(), now = new Date(), at = k => Date.UTC(+k.slice(0,4), +k.slice(4,6) - 1, +k.slice(6)), f = !save.first && fresh(); if (save.hits.v !== 2) save.hits = {...save.hits, v:2, open:0, new:0}; if (!save.first) save.first = t; if (f) Object.assign(save.hits, {new:1, w:0, n:0});
+    if (save.hits.open !== t) { save.hits.open = t; send('open', {d:device(), s:source(), w:(now.getDay() + 6) % 7 + 1, h:Math.floor(now.getHours()/2), f}); send('load', {o:SEEN.sys, b:SEEN.br, k:ms === undefined ? null : [1,2,4,8].filter(s => ms >= s*1e3).length}); } keep(); const age = (at(t) - at(save.first))/864e5; if (age >= 1) once('returned'); if (age >= 7) once('week_later'); stay();
   }
   // how long a visit lasts, in steps. Only time with the game in view and somebody touching it
   let alive = Date.now(), timing = false; for (const e of ['pointerdown','pointermove','keydown','wheel','touchmove']) addEventListener(e, () => alive = Date.now(), {passive:true, capture:true});
   function stay() { if (timing || !kept || quiet) return; timing = true; setInterval(() => { if (document.hidden || Date.now() - alive > 12e4) return; try { const t = dayKey(), [d, s] = (localStorage.getItem('onit.stay') || '').split('|'), was = d === t ? +s || 0 : 0; localStorage.setItem('onit.stay', `${t}|${was + 10}`); for (const m of [1,2,5,10,20]) if (was < m*60 && was + 10 >= m*60) hit('stay_' + m); } catch (e) {} }, 1e4); }
-  const send = (fn, a) => { if (on && kept && !quiet) call(fn, a); };
   const day = (d, l, a) => send('day', {d, l, m:a.map(x => x[0]), r:a.map(x => x[1])});
   // how far a new player gets, on the list WALK. Reaching a step counts the ones before it too, so the line can only go down
   const step = i => { const w = save.hits.w; if (w === undefined || i <= w) return; save.hits.w = i; keep(); send('step', {a:w + 1, b:i}); };
@@ -1084,7 +1088,7 @@ ${card('How fast it loads', 'From the tap on the link to a game you can play', P
 ${card('Browsers', 'Visits, and how many of them hit an error', O.length ? rows(by) : none)}</div>`;
     }
     const list = [...COUNTED, ...WALK.slice(1).map((t, i) => [`w:${i + 1}`, `First day: ${t.charAt(0).toLowerCase() + t.slice(1)}`]), ...[...WEEK, 'daily'].map(d => ['b:' + d, 'Started: ' + DAYS[d].n]), ...ASK.next[1].map((t, i) => ['qn:' + i, 'Again tomorrow: ' + t.toLowerCase()]), ...ASK.why[1].map((t, i) => ['qw:' + i, 'Better with: ' + t.charAt(0).toLowerCase() + t.slice(1)]), ...ASK.size[1].flatMap((t, i) => [['qs1:' + i, `First day: ${t.toLowerCase()}`], ['qs2:' + i, `Later day: ${t.toLowerCase()}`]]), ['xs', "Game didn't start"], ...part('c', 2).map(([c]) => ['c:' + c, 'Visits from ' + (c === '??' ? 'an unknown country' : esc(land(c)))]), ...part('s', 2).map(([c]) => ['s:' + c, 'From: ' + (SITE[c] || c)]), ...part('d', 2).map(([c]) => ['d:' + c, 'On a ' + (GEAR[c] || c).toLowerCase()]), ...part('o', 2).map(([c]) => ['o:' + c, gear(c)])];
-    B = `<div class="wide"><h2>The numbers</h2><p class="intro2">Anonymous totals since ${nice(r._since, {day:'numeric', month:'long'})}. No names and no addresses.</p></div>${tabs}<p class="rule wide" aria-live="polite">${say1}</p>${body}
+    B = `<div class="wide"><h2>The numbers</h2><p class="intro2">Anonymous totals since ${nice(r._since, {day:'numeric', month:'long'})}. No names and no addresses. Robots that scan websites are left out.</p></div>${tabs}<p class="rule wide" aria-live="polite">${say1}</p>${body}
 <details class="more2 wide" ${nxOpen ? 'open' : ''}><summary><span>Every number in a table</span></summary><div class="panel"><table class="nums"><tr><th></th><th>7 days</th><th>30 days</th><th>All</th></tr>${list.map(([k, t]) => `<tr><td>${t}</td>${[0,1,2].map(i => `<td>${num(n(k, i))}</td>`).join('')}</tr>`).join('')}</table></div></details>
 <p class="src wide">Updated at ${new Date().toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'})}, and every minute while this page is open.</p>`;
     setTimeout(() => probe($('nxV'), ':scope > div', $('nxVr') || {}, i => `${wk ? 'Week of ' : ''}${nice(V[i][0])}: ${plural(V[i][1], 'visit')}, ${num(V[i][2])} new`));

@@ -1,7 +1,10 @@
 // Notices when the game breaks: an error in its own code, a file that didn't arrive, or a game that never starts.
 // Written the old way on purpose, because old browsers are where that happens. It sends the place in the code and the kind of browser, and nothing else.
 var Watch = (function () {
-  var web = /(^|\.)(onitgame\.com|github\.io)$/.test(location.hostname), quiet = navigator.doNotTrack === '1' || navigator.globalPrivacyControl === true;
+  var web = /(^|\.)(onitgame\.com|github\.io)$/.test(location.hostname);
+  // programs that say they are one. Cubot is a phone
+  var robot = navigator.webdriver === true || /bot|crawl|spider|slurp|headless|lighthouse|claude|puppeteer|playwright/i.test(navigator.userAgent.replace(/cubot/ig, ''));
+  var quiet = navigator.doNotTrack === '1' || navigator.globalPrivacyControl === true || robot;
   var v = +((/v=(\d+)/.exec(document.currentScript ? document.currentScript.src : '') || [])[1] || 0), ua = navigator.userAgent, ok = false, told = {}, n = 0;
   var FILES = /^(watch|config|fonts|content|dilemmas|types|habits|projects|situations|game)\.js$|^style\.css$/, KINDS = /^(Type|Reference|Syntax|Range|Load)Error$/;
   var sys = /iPhone|iPod/.test(ua) ? 'iphone' : /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'ipad' : /Android/.test(ua) ? 'android' : /Windows/.test(ua) ? 'windows' : /Macintosh/.test(ua) ? 'mac' : 'other';
@@ -32,5 +35,5 @@ var Watch = (function () {
     d.innerHTML = '<b style="font-size:24px">The game didn\'t start</b><p style="margin:8px 0 16px">Reload the page. If that doesn\'t help, open it in another browser, such as Chrome or Safari.</p><button style="font:700 18px system-ui,sans-serif;background:#ff4a32;color:#0d1546;border:0;border-radius:14px;padding:14px 20px;width:100%">Reload</button>';
     d.lastChild.onclick = function () { location.reload(); }; document.body.appendChild(d);
   }, 1500); });
-  return {sys: sys, br: br, ok: function () { ok = true; }};
+  return {sys: sys, br: br, robot: robot, ok: function () { ok = true; }};
 })();

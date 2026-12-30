@@ -72,7 +72,7 @@ The leaderboards for the daily shift and the boss of the week count each player'
 - **People:** countries, busiest hours, devices, and where people come from.
 - **Health:** errors in the game's code, loading times and browsers. `watch.js` does the counting here, and shows a message if the game doesn't start.
 
-Anyone with the address can see the page. The goals on it are a starting point: change them in `STEPS5` in `game.js`. The steps of the first day are in `WALK`, and `Net.step(i)` marks them in the code. Opening this page doesn't count as a visit.
+Anyone with the address can see the page. The goals on it are a starting point: change them in `STEPS5` in `game.js`. The steps of the first day are in `WALK`, and `Net.step(i)` marks them in the code. Opening this page doesn't count as a visit. A visit counts from the first touch, click, scroll, key press or mouse move, because robots that scan websites load the page and do none of these. Browsers that say they are a robot are never counted.
 
 After the first two days, and then after every fifth, players get one question they can answer with a tap. The questions are in `ASK`.
 
