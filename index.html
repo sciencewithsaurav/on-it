@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>On it</title>
-<meta name="claude:search" content="On it is a fast arcade game about product management at an AI startup. The player looks after a cobalt office tower with six colleagues in lit windows, answers their messages, keeps promises before they fall due, hands parachuting problems to the right owner and writes announcements. Each week is a project with a requirements session, backlog grooming, sprint planning, product documentation and a demo, plus a project page whose blank lines come back as problems. A daily dilemma with no right answer takes one minute, a two-minute test tells you which of 11 types of product manager you are, trust carries over from day to day, a Monday to Friday streak forgives one missed day a week, and habits tried at work make a shareable card. A short story introduces Pickle, the AI product being managed. Each situation earns XP in one of eighteen skills, with levels, a career ladder, a personality result and a shareable score card. Similar to a time-management game like a diner rush.">
+<meta name="claude:search" content="On it is a fast arcade game about product management at an AI startup. The player looks after a cobalt office tower with six colleagues in lit windows, answers their messages, keeps promises before they fall due, hands parachuting problems to the right owner and writes announcements. Each week is a project with a requirements session, backlog grooming, sprint planning, product documentation and a demo, plus a project page whose blank lines come back as problems. A daily dilemma with no right answer takes one minute, a two-minute test tells you which of 11 types of product manager you are, trust carries over from day to day, a Monday to Friday streak forgives one missed day a week, and habits tried at work make a shareable card. In the boss round the player builds one hard message from the right lines. Three dark windows end a day, and messages answered badly come back on a later day. Each situation earns XP in one of eighteen skills, with levels, a career ladder, a personality result and a shareable score card. Similar to a time-management game like a diner rush.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="You look after Pickle, an AI that answers customers. Six colleagues need decisions, dates and answers from you. Free to play in your browser.">
 <meta property="og:type" content="website">
@@ -16,9 +16,9 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The On it office tower, with six colleagues waiting in lit windows and Pickle the robot waving from the roof">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Figtree:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="style.css?v=31">
 </head>
 <body>
 <div id="stage" data-screen="home">
@@ -44,7 +44,7 @@
 <div id="ground">
 <div id="home">
 <div id="dare" hidden><p id="dareT"></p><button class="cta" id="dareB">Take the challenge</button></div>
-<p id="tag">You look after Pickle, an AI that answers customers. Keep your team's trust, and their lights stay on. Four dark windows, and you lose.</p>
+<p id="tag">You look after Pickle, an AI that answers customers. Keep your team's trust, and their lights stay on. Three dark windows, and you lose.</p>
 <h2 id="weekT"></h2>
 <div id="lift" role="group" aria-label="Choose a day"></div>
 <button class="cta" id="startB">Start Monday</button>
@@ -54,6 +54,7 @@
 </div>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
+<p id="say" role="status" aria-live="assertive"></p>
 <div id="veil" hidden></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sWho" tabindex="-1" hidden></section>
 <section class="sheet" id="cast" role="dialog" aria-modal="true" aria-label="Announcement" tabindex="-1" hidden></section>
@@ -66,7 +67,7 @@
 <div class="scr" id="result" hidden></div>
 <div class="scr" id="dil" hidden></div>
 <div class="scr" id="type" hidden></div>
-<div class="scr" id="boss" hidden><div class="bwrap"><header><button class="ib" id="bBack" aria-label="Back"><svg viewBox="0 0 20 20"><path d="M12.5 2 4.5 10l8 8 2.3-2.3L9.100 10l5.700-5.700z"/></svg></button><p><span id="bT">Boss round</span><small id="bS"></small></p></header><div class="asker"><div id="bCh"></div><p id="bSit"></p></div><textarea id="bText" maxlength="700" aria-label="Your message" placeholder="Start with the news"></textarea><div class="brow"><span id="bCount">0 of 60 words</span><button class="quiet" id="bNext">Different situation</button></div><button class="cta" id="bSend">Send it</button><details><summary><span>How it is scored</span></summary><div id="bRule"></div></details><div id="bOut" aria-live="polite"></div></div></div>
+<div class="scr" id="boss" hidden><div class="bwrap"><header><button class="ib" id="bBack" aria-label="Back"><svg viewBox="0 0 20 20"><path d="M12.5 2 4.5 10l8 8 2.3-2.3L9.100 10l5.700-5.700z"/></svg></button><p><span id="bT">Boss round</span><small id="bS"></small></p></header><div class="asker"><div id="bCh"></div><p id="bSit"></p></div><div id="bBuild"><p class="lead">Build the message. Tap four lines, in the order you would send them.</p><div class="opts" id="bLines"></div><button class="cta" id="bSend" disabled>Choose four lines</button><button class="quiet" id="bNext">Different situation</button><details><summary><span>How it is scored</span></summary><div id="bRule"></div></details></div><div id="bOut" aria-live="polite"></div></div></div>
 
 <nav id="tabs" aria-label="Main">
 <button data-t="home" style="--t:#fff"><svg viewBox="0 0 24 24" fill-rule="evenodd" aria-hidden="true"><path d="M4 2h16v20h-6v-5h-4v5H4zM7.500 5.500v3h3v-3zM13.500 5.500v3h3v-3zM7.500 11v3h3v-3zM13.500 11v3h3v-3z"/></svg>Tower</button>
@@ -77,18 +78,19 @@
 
 <div class="scr" id="intro" hidden><div class="card" role="dialog" aria-modal="true" aria-labelledby="iT"><button class="ib" id="iBack" aria-label="Back to the tower"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5l2-2 5 5 5-5 2 2-5 5 5 5-2 2-5-5-5 5-2-2 5-5z"/></svg></button><div id="iD"></div><h2 id="iT"></h2><p id="iS"></p><div id="iX"></div><p id="iP"></p><button class="cta" id="iGo">Start the day</button></div></div>
 <div class="scr" id="story" hidden></div>
-<div class="scr" id="pause" hidden><div class="card" role="dialog" aria-modal="true" aria-label="Paused"><h2>Paused</h2><p>Nobody can ping you here.</p><button class="cta" id="pGo">Back to work</button><div id="pPace" role="group" aria-label="Pace"></div><p id="pNote"></p><button class="quiet" id="pSnd"></button><button class="quiet" id="pRe">Restart this day</button><button class="quiet" id="pQuit">Leave the game</button></div></div>
+<div class="scr" id="pause" hidden><div class="card" role="dialog" aria-modal="true" aria-label="Paused"><h2>Paused</h2><p>Nobody can ping you here.</p><button class="cta" id="pGo">Back to work</button><div id="pPace" role="group" aria-label="Pace"></div><p id="pNote"></p><button class="quiet" id="pSnd"></button><button class="quiet" id="pRe">Restart this day</button><button class="quiet" id="pQuit">Leave and carry on later</button></div></div>
 <div class="scr" id="share" hidden><div class="card" role="dialog" aria-modal="true" aria-label="Share"><img id="shImg" alt="Your result card"><button class="cta" id="shSend" hidden>Share</button><button class="cta" id="shCopy">Copy challenge</button><button class="alt" id="shSave" hidden>Save image</button><p id="shNote"></p><button class="quiet" id="shX">Close</button></div></div>
 <div id="hello" hidden></div>
 <canvas id="fx" aria-hidden="true"></canvas>
 </div>
-<script src="config.js"></script>
-<script src="content.js"></script>
-<script src="dilemmas.js"></script>
-<script src="types.js"></script>
-<script src="habits.js"></script>
-<script src="projects.js"></script>
-<script src="situations.js"></script>
-<script src="game.js"></script>
+<script src="fonts.js?v=31"></script>
+<script src="config.js?v=31"></script>
+<script src="content.js?v=31"></script>
+<script src="dilemmas.js?v=31"></script>
+<script src="types.js?v=31"></script>
+<script src="habits.js?v=31"></script>
+<script src="projects.js?v=31"></script>
+<script src="situations.js?v=31"></script>
+<script src="game.js?v=31"></script>
 </body>
 </html>

@@ -18,7 +18,8 @@ create table if not exists onit.members (
 
 create table if not exists onit.types (player uuid primary key, type text not null);
 -- board: 'd20261229' is the daily shift of that date, 'b20261228' the boss round of the week that starts on that Monday.
--- player: a random number made by the browser. tie: words used; fewer is better, down to 20.
+-- player: a random number made by the browser, a different one from the number next to votes and teams.
+-- tie: seconds used in the boss round; fewer is better, down to 20.
 create table if not exists onit.scores (
   board text not null, player uuid not null,
   pts integer not null, tie smallint not null default 0, at timestamptz not null default now(), primary key (board, player));
@@ -87,7 +88,7 @@ begin
 end $$;
 
 -- the top 8, your own place with one neighbour on each side, how many played, and the last winner
--- a row is [place, name, points, words, is it you, position in the list]
+-- a row is [place, name, points, seconds, is it you, position in the list]
 create or replace function onit.board(b text, p uuid) returns json language sql stable set search_path = '' as $$
   with r as (select s.player, coalesce(n.name, 'Player') as name, pts, tie, rank() over (order by pts desc, greatest(tie, 20)) as place, row_number() over (order by pts desc, greatest(tie, 20), s.at) as seq
       from onit.scores s left join onit.players n on n.player = s.player where board = b),

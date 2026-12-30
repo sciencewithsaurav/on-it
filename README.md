@@ -8,7 +8,9 @@ A fast browser game for newer product managers. You look after Pickle, an AI tha
 
 ## How it plays
 
-- **Messages:** answer colleagues before they stop waiting. Each reply shows what works and why.
+- **Messages:** answer colleagues before they stop waiting. Each reply shows what works and why. Three dark windows end the day.
+- **A new rule each week:** from week 2, such as neighbours who talk to each other, or colleagues who don't show how long they'll wait.
+- **Second chances:** a message you got wrong comes back on a later day.
 - **Promises:** some replies put a dated task on your desk. Finish it, or move the date before it is late.
 - **Falling problems:** drag each one to the person who should own it.
 - **Project work:** each week is one project. Monday is a requirements session, Tuesday grooming, Wednesday backlog readiness, Thursday documentation and Friday the demo.
@@ -21,11 +23,11 @@ A fast browser game for newer product managers. You look after Pickle, an AI tha
 - **Team week:** share one link, play the same week, and see which habits the team misses most. No names, and no results until three people have played.
 - **Habits card:** a picture of the habits you have tried at work.
 - **Daily shift:** the same shift for everyone, with a score to beat.
-- **Boss round:** write the message yourself and get it scored.
+- **Boss round:** one hard message, built from the right lines in the right order. Then write your own and check it.
 
-The website first asks for a name. After that, a first visit shows only the main game. Everything else opens after the first day, and shared links always work.
+The website first asks for a name, and then starts the first call. Everything else opens after the first day, and shared links go straight to what they were sent for. A day you leave halfway waits for you.
 
-Everything you do trains one of 18 skills across communication, accountability, responsiveness, ownership and delivery.
+Everything you do trains one of 18 skills across communication, accountability, responsiveness, ownership and delivery. The higher job titles also need a share of strong answers, so clicking through is not enough.
 
 ## Run it
 
@@ -46,6 +48,7 @@ Open `index.html` in a browser. There is nothing to build or install. Progress i
 | `config.js` | The address and public key of the online database |
 | `database/setup.sql` | The database: votes, leaderboards, team weeks and anonymous counts |
 | `game.js` | Game logic, characters and sound |
+| `fonts.js` | Loads the lettering without holding up the page |
 | `privacy.html` | What the game keeps about players, and how they delete it |
 | `preview.png` | The picture that shows when the link is shared |
 
@@ -53,7 +56,7 @@ To change the wording or add situations, edit `content.js`, `situations.js`, `ty
 
 ## Votes, teams and counts
 
-These use a small [Supabase](https://supabase.com) database. The website can only call the functions in `database/setup.sql`, which return totals, and the names and scores on the leaderboards, and never one person's answers. Each browser gets a random number so that one player gets one vote. Plays, returns and shares are counted as daily totals without names, and browsers that ask not to be tracked are not counted.
+These use a small [Supabase](https://supabase.com) database. The website can only call the functions in `database/setup.sql`, which return totals, and the names and scores on the leaderboards, and never one person's answers. Each browser gets a random number so that one player gets one vote, and a different one for the leaderboards, so that a name never sits next to votes, test results or team scores. Plays, returns and shares are counted as daily totals without names, and browsers that ask not to be tracked are not counted.
 
 To run your own copy, create a Supabase project, run `database/setup.sql` in its SQL editor, and put the project's address and publishable key in `config.js`. With an empty address, the game runs without votes, leaderboards and teams.
 
@@ -65,4 +68,4 @@ Names go through the same checks in the browser and in the database: 2 to 24 cha
 
 There are no accounts and no passwords. A name is stored only once its player has a score on a leaderboard. Read `privacy.html` and change it to fit your own copy.
 
-On GitHub Pages, the boss round is scored by a built-in checklist. Inside Claude, Claude scores it.
+The boss round scores which lines you chose and their order. Writing your own version has no score. Inside Claude, Claude can comment on it.
