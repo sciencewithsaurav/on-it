@@ -80,7 +80,8 @@ h1,h2,h3,p,figure{margin:0}h1,h2,h3{font-family:var(--sign);font-weight:900;line
 #lift{isolation:isolate}#lift button.done{color:var(--ink)}#lift button.done::before,#lift button.done+button::after{background:var(--yellow)}
 #lift button.sel::before{box-shadow:0 0 0 3px var(--ink),0 0 0 6px #fff}#lift button:disabled{color:#a5aee8;cursor:default}
 #dare{display:grid;gap:12px}#dare:not([hidden])~:is(p,#weekT,#lift){display:none}#dare:not([hidden])~#startB{background:none;box-shadow:none;min-height:44px;font-size:16px;text-decoration:underline;text-underline-offset:4px}#dare:not([hidden])~#startB small{display:none}
-#typeB{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+#dare:not([hidden])~#shareB{display:none}#shareB{margin:-4px 0 -8px}
+:is(#typeB,#shareB){text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
 [data-fresh="1"] :is(#weekT,#lift,#tabs){display:none}
 .top{position:absolute;z-index:12;top:10px}#homeSnd{left:12px}#share-tags{right:12px;display:flex;gap:6px;--claude-color:var(--ink);--claude-background:#fff}#stage:not([data-screen=home]) .top{display:none}
 
