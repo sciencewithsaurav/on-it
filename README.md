@@ -48,6 +48,7 @@ Open `index.html` in a browser. There is nothing to build or install. Progress i
 | `config.js` | The address and public key of the online database |
 | `database/setup.sql` | The database: votes, leaderboards, team weeks and anonymous counts |
 | `game.js` | Game logic, characters and sound |
+| `watch.js` | Notices when the game breaks or does not start |
 | `fonts.js` | Loads the lettering without holding up the page |
 | `privacy.html` | What the game keeps about players, and how they delete it |
 | `preview.png` | The picture that shows when the link is shared |
@@ -64,7 +65,16 @@ The leaderboards for the daily shift and the boss of the week count each player'
 
 ## The Numbers page
 
-`#numbers` at the end of the website's address opens a page with all totals: visits, how far new players get, time in the game, busiest hours, countries, devices, where people come from, and the messages that go wrong most. Anyone with the address can see it. The goals on it are a starting point: change them in `STEPS5` in `game.js`. Opening this page doesn't count as a visit.
+`#numbers` at the end of the website's address opens a page with all totals, in four parts:
+
+- **Staying:** visits, where new players stop on their first day, how many come back, time in the game, and whether they would play again.
+- **Learning:** strong replies day by day, a player's third day against their first, second tries at a message that went wrong, and the hardest messages.
+- **People:** countries, busiest hours, devices, and where people come from.
+- **Health:** errors in the game's code, loading times and browsers. `watch.js` does the counting here, and shows a message if the game doesn't start.
+
+Anyone with the address can see the page. The goals on it are a starting point: change them in `STEPS5` in `game.js`. The steps of the first day are in `WALK`, and `Net.step(i)` marks them in the code. Opening this page doesn't count as a visit.
+
+After the first two days, and then after every fifth, players get one question they can answer with a tap. The questions are in `ASK`.
 
 ## Names
 

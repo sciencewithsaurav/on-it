@@ -66,7 +66,7 @@ end $$;
 create or replace function public.onit_hit(e text) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
-  if e in ('new','open','first_done','returned','week_later','day_done','week_done','share','link_open','habit_tried','type_start','type_done','type_play','named','first_answer','stay_1','stay_2','stay_5','stay_10','stay_20') then perform onit.bump(e); end if;
+  if e in ('new','open','first_done','returned','week_later','day_done','week_done','share','link_open','habit_tried','type_start','type_done','type_play','named','first_answer','stay_1','stay_2','stay_5','stay_10','stay_20','xs','b:mon','b:tue','b:wed','b:thu','b:fri','b:daily') then perform onit.bump(e); end if;
 end $$;
 
 -- one visit per person and day. Each detail is a total of its own, so nothing links them to each other or to a person:
@@ -240,22 +240,75 @@ create or replace function public.onit_team_leave(t text, p uuid) returns void
 language sql security definer set search_path = '' as $$ delete from onit.members where team = t and player = p $$;
 
 -- every total as [last 7 days, last 30 days, all, the 7 days before, the 30 days before], plus
--- _days: [day, visits, new players] for the last half year, _hard: [message, answers, strong ones] for the messages that go wrong most, and _since: the first day
+-- how far a new player got: the steps a to b were reached since the last call. The list is WALK in game.js
+create or replace function public.onit_step(a integer, b integer) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if a is null or b is null or a < 1 or b > 10 or a > b then return; end if;
+  perform onit.bump('w:' || i) from generate_series(a, b) i;
+end $$;
+
+-- are they learning? g: which day of theirs it was (4: the fourth or fifth, 5: later), r: how each message went,
+-- v: the third day against their own first one (0 worse, 1 the same, 2 better), s: a message they once got wrong, on its second try (1: strong)
+create or replace function public.onit_learn(g integer, r integer[], v integer, s integer) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if r is null or cardinality(r) > 20 or exists (select 1 from unnest(r) x where x is null or x not between -1 and 2) then return; end if;
+  if g between 1 and 5 then perform onit.bump('g' || g || ':' || q, k::integer) from (select x as q, count(*) as k from unnest(r) x group by x) a; end if;
+  if v between 0 and 2 then perform onit.bump('v:' || v); end if;
+  if s between 0 and 1 then perform onit.bump('r2:' || s); end if;
+end $$;
+
+-- a one-tap answer. qs1: how was that day, after the first one; qs2: after a later one; qn: would you play again tomorrow; qw: what would make it better
+create or replace function public.onit_say(q text, a integer) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if q is null or a is null or q not in ('qs1','qs2','qn','qw') or a not between 0 and (case q when 'qw' then 4 else 2 end) then return; end if;
+  perform onit.bump(q || ':' || a);
+end $$;
+
+-- the kind of browser of a visit, and how long the game took to load: 0 under a second, 1 under two, 2 under four, 3 under eight, 4 longer
+create or replace function public.onit_load(o text, b text, k integer) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if o is null or b is null or o not in ('iphone','ipad','android','windows','mac','other') or b not in ('chrome','safari','samsung','edge','firefox','inapp','other') then return; end if;
+  perform onit.bump('o:' || o || '-' || b); if k between 0 and 4 then perform onit.bump('p:' || k); end if;
+end $$;
+
+-- something broke. v: version, f, l, c: file, line and column in the game's own code, k: kind of error, n: the first one of this visit.
+-- At most 200 different places a day, so nobody can fill the table with made-up ones
+create or replace function public.onit_broke(v integer, f text, l integer, c integer, k text, o text, b text, n boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+declare e text;
+begin
+  if v is null or f is null or l is null or c is null or k is null or o is null or b is null or n is null or v not between 0 and 9999 or l not between 0 and 99999 or c not between 0 and 99999
+    or f !~ '^(watch|config|fonts|content|dilemmas|types|habits|projects|situations|game)\.js$|^style\.css$' or k !~ '^(Type|Reference|Syntax|Range|Load)?Error$'
+    or o not in ('iphone','ipad','android','windows','mac','other') or b not in ('chrome','safari','samsung','edge','firefox','inapp','other') then return; end if;
+  if n then perform onit.bump('x:' || o || '-' || b); end if;
+  e := concat_ws(':', 'xe', v, f, l, c, k, o || '-' || b);
+  if exists (select 1 from onit.counts where day = current_date and event = e) or (select count(*) from onit.counts where day = current_date and event like 'xe:%') < 200 then perform onit.bump(e); end if;
+end $$;
+
+-- _days: [day, visits, new players] for the last half year, _hard: [message, answers, strong ones] for the messages that go wrong most,
+-- _broke: [version:file:line:column:kind:browser, 7 days, 30 days, all, last day] for what broke, and _since: the first day
 create or replace function public.onit_numbers() returns json
 language sql stable security definer set search_path = '' as $$
   with c as (select day, event, n from onit.counts where event not like 'before-reset-%'),
     t as (select event, json_build_array(coalesce(sum(n) filter (where day > current_date - 7), 0), coalesce(sum(n) filter (where day > current_date - 30), 0), sum(n),
         coalesce(sum(n) filter (where day > current_date - 14 and day <= current_date - 7), 0), coalesce(sum(n) filter (where day > current_date - 60 and day <= current_date - 30), 0)) as v
-      from c where event not like 'm:%' group by event),
+      from c where event not like 'm:%' and event not like 'xe:%' group by event),
+    e as (select substr(event, 4) as p, coalesce(sum(n) filter (where day > current_date - 7), 0) as a, coalesce(sum(n) filter (where day > current_date - 30), 0) as b, sum(n) as k, max(day) as d from c where event like 'xe:%' group by event),
     h as (select split_part(event, ':', 2)::integer as m, sum(n) as k, coalesce(sum(n) filter (where event like '%:1'), 0) as s from c where event like 'm:%' group by 1)
   select (coalesce((select jsonb_object_agg(event, v) from t), '{}') || jsonb_build_object(
     '_days', coalesce((select jsonb_agg(jsonb_build_array(day, o, f) order by day) from (select day, coalesce(sum(n) filter (where event = 'open'), 0) as o, coalesce(sum(n) filter (where event = 'new'), 0) as f
       from c where event in ('open','new') and day > current_date - 182 group by day) x), '[]'),
     '_hard', coalesce((select jsonb_agg(jsonb_build_array(m, k, s) order by s::numeric/k, k desc) from (select * from h where k >= 5 and s < k order by s::numeric/k, k desc limit 5) y), '[]'),
+    '_broke', coalesce((select jsonb_agg(jsonb_build_array(p, a, b, k, d) order by d desc, k desc) from (select * from e order by d desc, k desc limit 40) z), '[]'),
     '_since', (select min(day) from c)))::json $$;
 
 do $$ declare f text; begin
-  foreach f in array array['onit_vote(text,uuid,integer)','onit_hit(text)','onit_open(text,text,integer,integer,boolean)','onit_day(text,boolean,integer[],integer[])','onit_type(uuid,text)','onit_team_new(uuid)','onit_team_join(text,uuid)',
+  foreach f in array array['onit_vote(text,uuid,integer)','onit_hit(text)','onit_open(text,text,integer,integer,boolean)','onit_day(text,boolean,integer[],integer[])','onit_step(integer,integer)','onit_learn(integer,integer[],integer,integer)','onit_say(text,integer)','onit_load(text,text,integer)',
+    'onit_broke(integer,text,integer,integer,text,text,text,boolean)','onit_type(uuid,text)','onit_team_new(uuid)','onit_team_join(text,uuid)',
     'onit_board(text,uuid)','onit_score(text,uuid,text,integer,integer)','onit_board_name(uuid,text)','onit_board_leave(uuid)',
     'onit_team_put(text,uuid,jsonb,jsonb)','onit_team_get(text)','onit_team_leave(text,uuid)','onit_numbers()'] loop
     execute format('revoke all on function public.%s from public, authenticated', f);
